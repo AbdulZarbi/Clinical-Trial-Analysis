@@ -56,7 +56,3 @@ This repo consist of the following documents. By reviewing the key finding and d
 - Excel for data entry and cleaning
 - Excel for statistical testing and plotting
 - Powerpoint (Key Finding Presnetation)
-
-## Contact
-- Email: zarbi786@gmail.com 
-- LinkedIn: www.linkedin.com/in/abdulzarbi
