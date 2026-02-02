@@ -25,6 +25,12 @@ This repo consist of the following documents. By reviewing the key finding and d
   - **Group 1**: Received an established intervention  
   - **Group 2**: Received a limited-research intervention  
 - Key demographic variables: Gender, age, torture history, psychological symptoms at intake and follow-up
+- 
+## Project Highlights
+- 100 participants across 2 treatment groups
+- Pre/post intervention analysis over 3-month period
+- 4 statistical analyses: correlation, t-tests, effect size
+- Focus: War trauma and torture impact on treatment outcomes
 
 ## Methodology
 
