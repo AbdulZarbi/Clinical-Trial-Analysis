@@ -2,9 +2,9 @@
 # Clinical Trial Visualization Script
 # ==============================================================================
 # Author: Abdul Zarbi
-# Date: February 2026
+# Date: February 2026 (fixed December 2026)
 # Purpose: Create professional visualizations for all research questions
-# Input: clinical_clean.rds
+# Input: clinical_clean.rds + result tables from 03_statistical_tests.R
 # Output: High-quality figures saved to outputs/figures/
 # ==============================================================================
 
@@ -24,6 +24,17 @@ colors_main <- c("#2C3E50", "#E74C3C", "#3498DB", "#2ECC71")
 cat("\n=== LOADING CLEANED DATA ===\n")
 clinical <- readRDS("data/clinical_clean.rds")
 
+# Load test results ------------------------------------------------------------
+# Subtitles are built from the tables 03_statistical_tests.R wrote, so a figure
+# can never show a number that differs from the analysis. Run 03 first.
+q1 <- read.csv("outputs/tables/q1_age_intake_correlation.csv")
+q2 <- read.csv("outputs/tables/q2_torture_intake_ttest.csv")
+q3 <- read.csv("outputs/tables/q3_group2_paired_ttest.csv")
+q4 <- read.csv("outputs/tables/q4_intervention_comparison.csv")
+
+p_text <- function(p) ifelse(p < 0.001, "p < 0.001", sprintf("p = %.3f", p))
+sig_text <- function(p) ifelse(p < 0.05, "significant", "not significant")
+
 # Create output directory if it doesn't exist ----------------------------------
 dir.create("outputs/figures", showWarnings = FALSE, recursive = TRUE)
 
@@ -39,7 +50,9 @@ fig1 <- clinical %>%
   geom_smooth(method = "lm", se = TRUE, color = colors_main[2], fill = colors_main[2], alpha = 0.2) +
   labs(
     title = "Relationship Between Age and Psychological Symptoms at Intake",
-    subtitle = "Pearson r = -0.14, p = 0.137 (Not Significant)",
+    subtitle = sprintf("Pearson r = %.2f, %s (%s), n = %d with known age",
+                       q1$Correlation, p_text(q1$P_Value), sig_text(q1$P_Value),
+                       q1$Sample_Size),
     x = "Age (years)",
     y = "Psychological Distress Score at Intake",
     caption = "Note: Higher scores indicate greater distress"
@@ -51,7 +64,7 @@ fig1 <- clinical %>%
   )
 
 ggsave("outputs/figures/fig1_age_intake_correlation.png", fig1, 
-       width = 8, height = 6, dpi = 300)
+       width = 8, height = 6, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig1_age_intake_correlation.png\n")
 
 # ==============================================================================
@@ -61,27 +74,31 @@ cat("\n=== CREATING FIGURE 2: Torture History vs. Intake Symptoms ===\n")
 
 # Calculate summary statistics for error bars
 torture_summary <- clinical %>%
+  filter(!is.na(TORTURE) & !is.na(INTAKE)) %>%
   group_by(TORTURE) %>%
   summarise(
     N = n(),
-    Mean = mean(INTAKE, na.rm = TRUE),
-    SD = sd(INTAKE, na.rm = TRUE),
+    Mean = mean(INTAKE),
+    SD = sd(INTAKE),
     SE = SD / sqrt(N)
   )
 
 fig2 <- ggplot(torture_summary, aes(x = TORTURE, y = Mean, fill = TORTURE)) +
   geom_bar(stat = "identity", width = 0.6, alpha = 0.8) +
-  geom_errorbar(aes(ymin = Mean - SE, ymax = Mean + SE), 
-                width = 0.2, size = 0.8) +
-  geom_text(aes(label = paste0("n=", N)), 
-            vjust = -0.5, size = 4, fontface = "bold") +
+  geom_errorbar(aes(ymin = Mean - SE, ymax = Mean + SE),
+                width = 0.2, linewidth = 0.8) +
+  # Place the n= label above the error bar, not on top of it
+  geom_text(aes(y = Mean + SE, label = paste0("n=", N)),
+            vjust = -0.8, size = 4, fontface = "bold") +
   scale_fill_manual(values = c("No" = colors_main[3], "Yes" = colors_main[2])) +
   labs(
     title = "Psychological Symptoms at Intake by Torture History",
-    subtitle = "t-test: p = 0.176 (Not Significant)",
+    subtitle = sprintf("Welch t-test: %s (%s), Cohen's d = %.2f",
+                       p_text(q2$P_Value), sig_text(q2$P_Value), q2$Cohens_d),
     x = "Torture History",
     y = "Mean Psychological Distress Score",
-    caption = "Error bars represent ± 1 SE"
+    # Plain "+/-": the PNG device can't draw the ± symbol and prints ".."
+    caption = "Error bars show mean +/- 1 SE"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -92,7 +109,7 @@ fig2 <- ggplot(torture_summary, aes(x = TORTURE, y = Mean, fill = TORTURE)) +
   ylim(0, max(torture_summary$Mean + torture_summary$SE) * 1.2)
 
 ggsave("outputs/figures/fig2_torture_intake_comparison.png", fig2, 
-       width = 8, height = 6, dpi = 300)
+       width = 8, height = 6, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig2_torture_intake_comparison.png\n")
 
 # ==============================================================================
@@ -119,14 +136,19 @@ group2_means <- group2_data %>%
 fig3 <- ggplot(group2_data, aes(x = Timepoint, y = Score)) +
   geom_line(aes(group = ID), alpha = 0.2, color = "gray50") +
   geom_boxplot(aes(fill = Timepoint), alpha = 0.6, width = 0.4, outlier.shape = NA) +
-  geom_jitter(aes(color = Timepoint), width = 0.1, alpha = 0.5, size = 2) +
-  stat_summary(fun = mean, geom = "point", shape = 23, size = 4, 
+  # Fixed seed so the jitter (and the PNG) is identical on every run
+  geom_jitter(aes(color = Timepoint), alpha = 0.5, size = 2,
+              position = position_jitter(width = 0.1, height = 0, seed = 1)) +
+  stat_summary(fun = mean, geom = "point", shape = 23, size = 4,
                fill = "black", color = "white", stroke = 1.5) +
-  scale_fill_manual(values = c(colors_main[2], colors_main[4])) +
-  scale_color_manual(values = c(colors_main[2], colors_main[4])) +
+  # Red vs blue instead of red vs green, which colorblind readers can't separate
+  scale_fill_manual(values = c(colors_main[2], colors_main[3])) +
+  scale_color_manual(values = c(colors_main[2], colors_main[3])) +
   labs(
     title = "Group 2 (New Intervention): Symptom Change Over Time",
-    subtitle = "Paired t-test: p < 0.001 (Highly Significant), Cohen's d = 5.6",
+    subtitle = sprintf("Paired t-test: %s (%s), Cohen's d_z = %.2f, n = %d",
+                       p_text(q3$P_Value), sig_text(q3$P_Value), q3$Cohens_dz,
+                       q3$Sample_Size),
     x = "",
     y = "Psychological Distress Score",
     caption = "Note: Lines connect individual participants; diamond = mean"
@@ -139,7 +161,7 @@ fig3 <- ggplot(group2_data, aes(x = Timepoint, y = Score)) +
   )
 
 ggsave("outputs/figures/fig3_group2_prepost_comparison.png", fig3, 
-       width = 8, height = 6, dpi = 300)
+       width = 8, height = 6, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig3_group2_prepost_comparison.png\n")
 
 # ==============================================================================
@@ -160,17 +182,20 @@ change_summary <- clinical %>%
 
 fig4 <- ggplot(change_summary, aes(x = GROUP, y = Mean_Change, fill = GROUP)) +
   geom_bar(stat = "identity", width = 0.6, alpha = 0.8) +
-  geom_errorbar(aes(ymin = Mean_Change - SE, ymax = Mean_Change + SE), 
-                width = 0.2, size = 0.8) +
-  geom_text(aes(label = paste0("n=", N)), 
-            vjust = -0.5, size = 4, fontface = "bold") +
+  geom_errorbar(aes(ymin = Mean_Change - SE, ymax = Mean_Change + SE),
+                width = 0.2, linewidth = 0.8) +
+  geom_text(aes(y = Mean_Change + SE, label = paste0("n=", N)),
+            vjust = -0.8, size = 4, fontface = "bold") +
   scale_fill_manual(values = c("Established" = colors_main[1], "New" = colors_main[2])) +
   labs(
     title = "Symptom Improvement by Treatment Group",
-    subtitle = "t-test: p = 0.252 (Not Significant) - Both interventions equally effective",
+    # "Not significant" is not "equally effective", so show the CI instead
+    subtitle = sprintf("Welch t-test: %s (%s); Established - New = %.2f points, 95%% CI %.2f to %.2f",
+                       p_text(q4$P_Value), sig_text(q4$P_Value), q4$Mean_Diff,
+                       q4$CI_Lower, q4$CI_Upper),
     x = "Treatment Group",
     y = "Mean Symptom Change\n(Higher = More Improvement)",
-    caption = "Error bars represent ± 1 SE\nPositive values indicate symptom reduction"
+    caption = "Error bars show mean +/- 1 SE\nPositive values indicate symptom reduction"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -181,7 +206,7 @@ fig4 <- ggplot(change_summary, aes(x = GROUP, y = Mean_Change, fill = GROUP)) +
   ylim(0, max(change_summary$Mean_Change + change_summary$SE) * 1.2)
 
 ggsave("outputs/figures/fig4_intervention_comparison.png", fig4, 
-       width = 8, height = 6, dpi = 300)
+       width = 8, height = 6, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig4_intervention_comparison.png\n")
 
 # ==============================================================================
@@ -193,7 +218,7 @@ fig_supp <- clinical %>%
   filter(!is.na(SYMPTOM_CHANGE)) %>%
   ggplot(aes(x = SYMPTOM_CHANGE, fill = GROUP)) +
   geom_histogram(bins = 20, alpha = 0.7, position = "identity") +
-  geom_vline(xintercept = 0, linetype = "dashed", size = 1, color = "gray30") +
+  geom_vline(xintercept = 0, linetype = "dashed", linewidth = 1, color = "gray30") +
   scale_fill_manual(values = c("Established" = colors_main[1], "New" = colors_main[2])) +
   facet_wrap(~GROUP, ncol = 1) +
   labs(
@@ -212,7 +237,7 @@ fig_supp <- clinical %>%
   )
 
 ggsave("outputs/figures/fig_supp_symptom_change_distribution.png", fig_supp, 
-       width = 8, height = 8, dpi = 300)
+       width = 8, height = 8, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig_supp_symptom_change_distribution.png\n")
 
 # ==============================================================================
@@ -235,7 +260,8 @@ p2 <- clinical %>%
   filter(!is.na(AGE)) %>%
   ggplot(aes(x = GROUP, y = AGE, fill = GROUP)) +
   geom_boxplot(alpha = 0.8) +
-  geom_jitter(width = 0.1, alpha = 0.3) +
+  # height = 0: spread points sideways only, so values are not shifted
+  geom_jitter(alpha = 0.3, position = position_jitter(width = 0.1, height = 0, seed = 1)) +
   scale_fill_manual(values = c("Established" = colors_main[1], "New" = colors_main[2])) +
   labs(title = "Age Distribution by Group",
        x = "Treatment Group", y = "Age (years)") +
@@ -260,7 +286,7 @@ fig_demo <- (p1 + p2 + p3) +
   )
 
 ggsave("outputs/figures/fig_demographics_summary.png", fig_demo, 
-       width = 12, height = 4, dpi = 300)
+       width = 12, height = 4, dpi = 300, bg = "white")
 cat("✓ Saved: outputs/figures/fig_demographics_summary.png\n")
 
 # Final message ----------------------------------------------------------------

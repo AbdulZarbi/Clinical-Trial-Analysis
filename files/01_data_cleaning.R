@@ -2,10 +2,11 @@
 # Clinical Trial Data Cleaning Script
 # ==============================================================================
 # Author: Abdul Zarbi
-# Date: February 2026
+# Date: February 2026 (fixed December 2026)
 # Purpose: Clean and prepare clinical trial data for statistical analysis
 # Input: Clinical_Trial_Dataset.xlsx (Raw Data sheet)
-# Output: clinical_clean.csv and clinical_clean.rds
+# Output: clinical_clean.csv and clinical_clean.rds,
+#         outputs/tables/exclusions_log.csv (rows removed and why)
 # ==============================================================================
 
 # Load required packages -------------------------------------------------------
@@ -38,10 +39,55 @@ missing_df <- data.frame(
 )
 print(missing_df)
 
+# Guard: one row per participant
+stopifnot(!any(duplicated(clinical_raw$ID)))
+
+# Exclude rows with no valid treatment arm -------------------------------------
+# GROUP must be 1 or 2. Rows with GROUP missing (IDs 37, 60, 85) or GROUP = 3
+# (IDs 45, 46) can't be placed in either arm, so they are dropped and logged.
+# This matches the five rows removed in the Excel "Clean data" sheet.
+# Note: NA %in% c(1, 2) is FALSE, so this one test catches missing GROUP too.
+exclusions <- clinical_raw %>%
+  filter(!GROUP %in% c(1, 2)) %>%
+  mutate(REASON = ifelse(is.na(GROUP), "GROUP missing",
+                         paste0("GROUP = ", GROUP, " (not a valid arm)")))
+
+cat("\nRows excluded (no valid treatment arm):", nrow(exclusions), "\n")
+print(as.data.frame(exclusions[, c("ID", "GROUP", "INTAKE", "FUA", "REASON")]))
+
+dir.create("outputs/tables", showWarnings = FALSE, recursive = TRUE)
+write.csv(exclusions, "outputs/tables/exclusions_log.csv", row.names = FALSE)
+
+# Range check on scores --------------------------------------------------------
+# Codebook sheet: INTAKE and FUA are scored on a 0-20 scale. A value outside
+# that range can't be a real score, so only that value is set to NA (the rest
+# of the row is kept) and logged. Found: ID 75, FUA = 21 (decision confirmed
+# 2026-12-09; keeping the 21 is reported as a sensitivity check).
+out_of_range <- clinical_raw %>%
+  filter(GROUP %in% c(1, 2)) %>%
+  pivot_longer(c(INTAKE, FUA), names_to = "VARIABLE", values_to = "VALUE") %>%
+  filter(!is.na(VALUE) & !between(VALUE, 0, 20)) %>%
+  select(ID, VARIABLE, VALUE) %>%
+  mutate(ACTION = "Set to NA (codebook range is 0-20)")
+
+cat("\nScores outside the 0-20 range:", nrow(out_of_range), "\n")
+print(as.data.frame(out_of_range))
+write.csv(out_of_range, "outputs/tables/out_of_range_log.csv", row.names = FALSE)
+
 # Data cleaning steps ----------------------------------------------------------
 cat("\n=== CLEANING DATA ===\n")
 
 clinical_clean <- clinical_raw %>%
+  # Step 0: Keep only rows with a valid arm (original IDs are kept for traceability)
+  filter(GROUP %in% c(1, 2)) %>%
+
+  # Step 0b: Blank out-of-range scores (logged above). between() on NA gives NA,
+  # so missing scores stay missing
+  mutate(
+    INTAKE = if_else(between(INTAKE, 0, 20), INTAKE, NA_real_),
+    FUA = if_else(between(FUA, 0, 20), FUA, NA_real_)
+  ) %>%
+
   # Step 1: Convert GROUP to factor with descriptive labels
   mutate(
     GROUP = factor(GROUP, 
@@ -68,26 +114,38 @@ clinical_clean <- clinical_raw %>%
     # Absolute symptom change (positive = improvement)
     SYMPTOM_CHANGE = INTAKE - FUA,
     
-    # Percent change in symptoms
-    PERCENT_CHANGE = ((INTAKE - FUA) / INTAKE) * 100,
-    
-    # Clinical improvement indicator (>30% reduction is clinically meaningful)
-    CLINICAL_IMPROVEMENT = ifelse(PERCENT_CHANGE >= 30, "Yes", "No"),
-    CLINICAL_IMPROVEMENT = factor(CLINICAL_IMPROVEMENT)
+    # Percent change in symptoms. Undefined when INTAKE = 0 (IDs 11 and 49),
+    # so set to NA instead of dividing by zero (which gives -Inf or NaN)
+    PERCENT_CHANGE = if_else(INTAKE > 0, (INTAKE - FUA) / INTAKE * 100, NA_real_),
+
+    # Clinical improvement indicator: >= 30% reduction.
+    # ASSUMPTION: the 30% cut-off is our choice, not defined by the study.
+    CLINICAL_IMPROVEMENT = factor(ifelse(PERCENT_CHANGE >= 30, "Yes", "No"),
+                                  levels = c("No", "Yes"))
   )
 
+# Guards: every raw row is either kept or logged as excluded, and all
+# remaining scores are inside the codebook range
+stopifnot(nrow(clinical_clean) + nrow(exclusions) == nrow(clinical_raw))
+stopifnot(all(between(na.omit(c(clinical_clean$INTAKE, clinical_clean$FUA)), 0, 20)))
+
+cat("✓ Excluded", nrow(exclusions), "rows with no valid treatment arm\n")
 cat("✓ Converted categorical variables to factors\n")
 cat("✓ Calculated symptom change variables\n")
 cat("✓ Created clinical improvement indicator\n")
 
 # Data quality report ----------------------------------------------------------
 cat("\n=== DATA QUALITY REPORT ===\n")
-cat("Total participants:", nrow(clinical_clean), "\n")
-cat("Complete cases (no missing values):", sum(complete.cases(clinical_clean)), "\n")
-cat("Missing AGE values:", sum(is.na(clinical_clean$AGE)), 
+cat("Participants in raw data:", nrow(clinical_raw), "\n")
+cat("Participants kept:", nrow(clinical_clean), "\n")
+# Count complete cases on the 7 original columns only (derived columns add their own NAs)
+cat("Complete cases (no missing values):",
+    sum(complete.cases(clinical_clean[, names(clinical_raw)])), "\n")
+cat("Missing AGE values:", sum(is.na(clinical_clean$AGE)),
     "(", round(sum(is.na(clinical_clean$AGE))/nrow(clinical_clean)*100, 1), "%)\n")
-cat("Missing GROUP values:", sum(is.na(clinical_clean$GROUP)), "\n")
 cat("Missing FUA values:", sum(is.na(clinical_clean$FUA)), "\n")
+cat("INTAKE = 0 (kept, but percent change is NA):",
+    paste(clinical_clean$ID[clinical_clean$INTAKE == 0], collapse = ", "), "\n")
 
 # Summary statistics by group --------------------------------------------------
 cat("\n=== SUMMARY STATISTICS BY GROUP ===\n")
@@ -158,7 +216,7 @@ data_dictionary <- data.frame(
   Variable = c("ID", "GROUP", "GENDER", "AGE", "TORTURE", "INTAKE", "FUA", 
                "SYMPTOM_CHANGE", "PERCENT_CHANGE", "CLINICAL_IMPROVEMENT"),
   Description = c(
-    "Unique participant identifier (1-100)",
+    "Unique participant identifier (original raw IDs, 1-100, with 5 excluded)",
     "Treatment group (Established = evidence-based, New = novel intervention)",
     "Participant gender",
     "Participant age in years",
@@ -166,8 +224,8 @@ data_dictionary <- data.frame(
     "Psychological distress score at intake (baseline)",
     "Psychological distress score at 3-month follow-up",
     "Absolute change in symptoms (INTAKE - FUA); positive = improvement",
-    "Percent change in symptoms; positive = improvement",
-    "Clinical improvement indicator (≥30% reduction = Yes)"
+    "Percent change in symptoms; positive = improvement; NA when INTAKE = 0",
+    "Clinical improvement indicator (≥30% reduction = Yes; assumed cut-off)"
   ),
   Type = c("Integer", "Factor", "Factor", "Numeric", "Factor", "Numeric", "Numeric",
            "Numeric", "Numeric", "Factor"),
@@ -193,7 +251,6 @@ cat("\n========================================\n")
 cat("✓ DATA CLEANING COMPLETE!\n")
 cat("========================================\n")
 cat("Next steps:\n")
-cat("1. Run 02_exploratory_analysis.R for descriptive statistics\n")
-cat("2. Run 03_statistical_tests.R for hypothesis testing\n")
-cat("3. Run 04_visualizations.R to create figures\n")
+cat("1. Run files/03_statistical_tests.R for hypothesis testing\n")
+cat("2. Run files/04_visualizations.R to create figures\n")
 cat("========================================\n")

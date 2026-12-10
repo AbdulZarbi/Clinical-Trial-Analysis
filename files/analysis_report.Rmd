@@ -23,18 +23,51 @@ knitr::opts_chunk$set(
   fig.height = 6,
   fig.align = "center"
 )
+# Run code from the project root (the folder above this file's folder), so the
+# same relative paths work here and in the scripts, whatever the knit directory
+knitr::opts_knit$set(root.dir = dirname(dirname(knitr::current_input(dir = TRUE))))
+```
+
+```{r run-analysis, include=FALSE}
+# Single source of truth: every number in this report comes from
+# 03_statistical_tests.R, and figures are rebuilt from those same results
+# (run 01_data_cleaning.R first). Nothing below is typed in by hand.
+source("files/03_statistical_tests.R")
+source("files/04_visualizations.R")
+library(knitr)
+
+# Result tables with p-values formatted ("< 0.001" instead of kable printing 0)
+show_table <- function(file) {
+  d <- read.csv(file)
+  if (is.numeric(d$P_Value)) d$P_Value <- fmt_p(d$P_Value)
+  kable(d)
+}
+sig <- function(p) p < 0.05
+
+# "p = 0.201" or "p < 0.001" for inline text
+p_txt <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", sprintf("%.3f", p)))
+# Embed a saved figure using its full path, so the self-contained HTML includes it
+# (rel_path = FALSE stops knitr rewriting the path relative to files/)
+fig <- function(file) {
+  knitr::include_graphics(normalizePath(file.path("outputs/figures", file)), rel_path = FALSE)
+}
+
+n_raw <- nrow(readxl::read_excel("data/Clinical_Trial_Dataset.xlsx", sheet = "Raw Data"))
+n_excluded <- nrow(read.csv("outputs/tables/exclusions_log.csv"))
+n_g1 <- sum(clinical$GROUP == "Established")
+n_g2 <- sum(clinical$GROUP == "New")
+q4_diff <- unname(q4_result$estimate[1] - q4_result$estimate[2])
 ```
 
 # Executive Summary
 
-This report presents findings from a randomized clinical trial comparing two psychological interventions for war trauma survivors. The study examined 100 participants across two treatment groups over a 3-month period.
+This report analyzes a **simulated** (imaginary) randomized clinical trial comparing two psychological interventions for war trauma survivors. Of `r n_raw` participants, `r nrow(clinical)` had a valid treatment group and were analyzed (`r n_g1` established, `r n_g2` new).
 
 **Key Findings:**
 
-- ✓ Both interventions effectively reduced psychological distress symptoms
-- ✓ No significant difference in effectiveness between established and novel treatments
-- ✓ Age and torture history not significantly associated with baseline symptoms
-- ✓ Large effect sizes observed for symptom improvement in both groups
+- Group 2 (new intervention) improved by `r round(mean(q3_data$SYMPTOM_CHANGE), 2)` points on average (`r p_txt(q3_result$p.value)`; Cohen's d_z = `r round(q3_effect, 2)`, `r d_magnitude(q3_effect)`).
+- The difference in improvement (established minus new) was `r sprintf("%.2f", q4_diff)` points (95% CI `r round(q4_result$conf.int[1], 2)` to `r round(q4_result$conf.int[2], 2)`; `r p_txt(q4_result$p.value)`). `r if (sig(q4_result$p.value)) "The difference was statistically significant." else "No difference was detected, but this test cannot show the two are equally effective."`
+- Age (r = `r round(q1_result$estimate, 2)`, `r p_txt(q1_result$p.value)`) `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms; torture history (`r p_txt(q2_result$p.value)`) `r if (sig(q2_result$p.value)) "was" else "was not"` either.
 
 ---
 
@@ -42,14 +75,14 @@ This report presents findings from a randomized clinical trial comparing two psy
 
 ## 1.1 Research Context
 
-Post-traumatic stress and psychological distress are common among war survivors. This study evaluates a novel intervention compared to an established, evidence-based treatment.
+Post-traumatic stress and psychological distress are common among war survivors. This study evaluates a novel intervention compared to an established, evidence-based treatment. The dataset is simulated for training purposes; it describes no real people.
 
 ## 1.2 Research Questions
 
 1. **Age & Symptoms**: Is age related to psychological symptoms at intake?
 2. **Torture Impact**: Does torture history relate to baseline symptoms?
 3. **Group 2 Effectiveness**: Did the novel intervention produce significant improvements?
-4. **Intervention Comparison**: Which intervention is more effective?
+4. **Intervention Comparison**: Is there a difference in effectiveness between the two interventions?
 
 ---
 
@@ -57,11 +90,12 @@ Post-traumatic stress and psychological distress are common among war survivors.
 
 ## 2.1 Study Design
 
-- **Type**: Randomized Clinical Trial (RCT)
-- **Sample Size**: 100 war survivors
-- **Groups**: 
-  - Group 1 (Established): Evidence-based intervention (n=50)
-  - Group 2 (New): Novel intervention with limited research (n=50)
+- **Type**: Randomized Clinical Trial (RCT), simulated data
+- **Sample Size**: `r n_raw` war survivors in the raw data; `r n_excluded` excluded because GROUP was missing or not 1/2 (see `outputs/tables/exclusions_log.csv`); `r nrow(clinical)` analyzed
+- **Out-of-range scores**: the codebook scale is 0-20; `r nrow(read.csv("outputs/tables/out_of_range_log.csv"))` score(s) outside it were set to missing (see `outputs/tables/out_of_range_log.csv`)
+- **Groups**:
+  - Group 1 (Established): Evidence-based intervention (n = `r n_g1`)
+  - Group 2 (New): Novel intervention with limited research (n = `r n_g2`)
 - **Follow-up**: 3 months post-intervention
 
 ## 2.2 Measures
@@ -74,14 +108,9 @@ Post-traumatic stress and psychological distress are common among war survivors.
 
 ## 2.3 Statistical Analyses
 
-```{r load-data}
-# Load cleaned data
-library(dplyr)
-library(ggplot2)
-library(knitr)
-
-clinical <- readRDS("data/clinical_clean.rds")
-```
+- Missing values were **not** imputed; each test uses the participants with data for the variables it needs (complete cases per question).
+- Q1: Pearson correlation. Q2: Welch t-test (unequal variances) with Cohen's d. Q3: paired t-test with Cohen's d_z (mean change / SD of change). Q4: Welch t-test on symptom change with Cohen's d and a 95% confidence interval for the difference.
+- Significance level 0.05, two-sided.
 
 ---
 
@@ -90,21 +119,23 @@ clinical <- readRDS("data/clinical_clean.rds")
 ## 3.1 Demographic Overview
 
 ```{r demographics-table}
-# Create demographic summary table
 demo_summary <- clinical %>%
   group_by(GROUP) %>%
   summarise(
     N = n(),
+    `Age known (n)` = sum(!is.na(AGE)),
     `Mean Age (SD)` = paste0(
-      round(mean(AGE, na.rm = TRUE), 1), " (", 
+      round(mean(AGE, na.rm = TRUE), 1), " (",
       round(sd(AGE, na.rm = TRUE), 1), ")"
     ),
-    `% Female` = round(sum(GENDER == "Female") / n() * 100, 1),
-    `% Torture History` = round(sum(TORTURE == "Yes") / n() * 100, 1)
+    `% Female` = round(mean(GENDER == "Female") * 100, 1),
+    `% Torture History` = round(mean(TORTURE == "Yes") * 100, 1)
   )
 
 kable(demo_summary, caption = "Table 1: Demographic Characteristics by Treatment Group")
 ```
+
+Torture history: `r round(mean(clinical$TORTURE[clinical$GROUP == "Established"] == "Yes") * 100, 1)`% in the established group vs `r round(mean(clinical$TORTURE[clinical$GROUP == "New"] == "Yes") * 100, 1)`% in the new group (Fisher's exact test `r p_txt(fisher.test(table(clinical$GROUP, clinical$TORTURE))$p.value)`). A gap this size should be kept in mind when comparing the interventions.
 
 ## 3.2 Baseline Psychological Symptoms
 
@@ -131,29 +162,17 @@ kable(baseline_summary, caption = "Table 2: Intake Psychological Distress Scores
 
 **Question**: Is respondents' age related to their psychological symptoms at intake?
 
-**Method**: Pearson correlation
+**Method**: Pearson correlation (participants with known age)
 
-```{r q1-analysis}
-# Filter complete cases
-q1_data <- clinical %>% filter(!is.na(AGE) & !is.na(INTAKE))
-
-# Correlation test
-q1_result <- cor.test(q1_data$AGE, q1_data$INTAKE)
-
-# Display results
-cat("Sample size (complete cases):", nrow(q1_data), "\n")
-cat("Correlation coefficient (r):", round(q1_result$estimate, 3), "\n")
-cat("p-value:", round(q1_result$p.value, 4), "\n")
-cat("95% CI: [", round(q1_result$conf.int[1], 3), ",", 
-    round(q1_result$conf.int[2], 3), "]\n")
+```{r q1-results}
+show_table("outputs/tables/q1_age_intake_correlation.csv")
 ```
 
 ```{r q1-figure, fig.cap="Figure 1: Scatterplot showing relationship between age and intake symptoms"}
-# Load saved figure
-knitr::include_graphics("outputs/figures/fig1_age_intake_correlation.png")
+fig("fig1_age_intake_correlation.png")
 ```
 
-**Interpretation**: No significant correlation was found between age and psychological symptoms at intake (r = -0.14, p = 0.137). This suggests that symptom severity at baseline is not related to participant age.
+**Interpretation**: `r if (q1_result$p.value < 0.05) "A statistically significant" else "No statistically significant"` correlation was found between age and intake symptoms (r = `r round(q1_result$estimate, 2)`, 95% CI `r round(q1_result$conf.int[1], 2)` to `r round(q1_result$conf.int[2], 2)`, `r p_txt(q1_result$p.value)`, n = `r nrow(q1_data)`). Age was missing for `r sum(is.na(clinical$AGE))` of `r nrow(clinical)` participants.
 
 ---
 
@@ -161,33 +180,17 @@ knitr::include_graphics("outputs/figures/fig1_age_intake_correlation.png")
 
 **Question**: Is respondents' torture history related to their psychological symptoms at intake?
 
-**Method**: Independent samples t-test
+**Method**: Welch independent samples t-test
 
-```{r q2-analysis}
-library(effsize)
-
-# Group comparisons
-torture_no <- clinical %>% filter(TORTURE == "No") %>% pull(INTAKE)
-torture_yes <- clinical %>% filter(TORTURE == "Yes") %>% pull(INTAKE)
-
-q2_result <- t.test(torture_yes, torture_no)
-q2_effect <- cohen.d(torture_yes, torture_no, na.rm = TRUE)
-
-# Display results
-cat("No torture (n =", length(torture_no), "): Mean =", 
-    round(mean(torture_no, na.rm = TRUE), 2), "\n")
-cat("Yes torture (n =", length(torture_yes), "): Mean =", 
-    round(mean(torture_yes, na.rm = TRUE), 2), "\n")
-cat("\nt-statistic:", round(q2_result$statistic, 3), "\n")
-cat("p-value:", round(q2_result$p.value, 4), "\n")
-cat("Cohen's d:", round(q2_effect$estimate, 3), "\n")
+```{r q2-results}
+show_table("outputs/tables/q2_torture_intake_ttest.csv")
 ```
 
 ```{r q2-figure, fig.cap="Figure 2: Bar chart comparing intake symptoms by torture history"}
-knitr::include_graphics("outputs/figures/fig2_torture_intake_comparison.png")
+fig("fig2_torture_intake_comparison.png")
 ```
 
-**Interpretation**: No statistically significant difference in intake symptoms between torture and non-torture groups (p = 0.176). While torture survivors showed slightly higher mean scores, this difference was not significant.
+**Interpretation**: Participants with a torture history scored `r round(mean(torture_yes) - mean(torture_no), 2)` points higher at intake on average (95% CI `r round(q2_result$conf.int[1], 2)` to `r round(q2_result$conf.int[2], 2)`). The difference was `r if (q2_result$p.value < 0.05) "statistically significant" else "not statistically significant"` (`r p_txt(q2_result$p.value)`; Cohen's d = `r round(q2_effect, 2)`, `r d_magnitude(q2_effect)`).
 
 ---
 
@@ -195,30 +198,17 @@ knitr::include_graphics("outputs/figures/fig2_torture_intake_comparison.png")
 
 **Question**: Did symptoms of Group 2 participants improve? How large and significant is the change?
 
-**Method**: Paired samples t-test
+**Method**: Paired samples t-test (intake vs. follow-up, same participants)
 
-```{r q3-analysis}
-# Filter Group 2 complete cases
-q3_data <- clinical %>% filter(GROUP == "New" & !is.na(INTAKE) & !is.na(FUA))
-
-q3_result <- t.test(q3_data$INTAKE, q3_data$FUA, paired = TRUE)
-q3_effect <- cohen.d(q3_data$INTAKE, q3_data$FUA, paired = TRUE)
-
-# Display results
-cat("Sample size:", nrow(q3_data), "\n")
-cat("Mean intake:", round(mean(q3_data$INTAKE), 2), "\n")
-cat("Mean follow-up:", round(mean(q3_data$FUA), 2), "\n")
-cat("Mean change:", round(mean(q3_data$SYMPTOM_CHANGE), 2), "\n\n")
-cat("t-statistic:", round(q3_result$statistic, 3), "\n")
-cat("p-value:", format(q3_result$p.value, scientific = TRUE), "\n")
-cat("Cohen's d:", round(q3_effect$estimate, 3), " (", q3_effect$magnitude, ")\n")
+```{r q3-results}
+show_table("outputs/tables/q3_group2_paired_ttest.csv")
 ```
 
 ```{r q3-figure, fig.cap="Figure 3: Pre-post comparison for Group 2 participants"}
-knitr::include_graphics("outputs/figures/fig3_group2_prepost_comparison.png")
+fig("fig3_group2_prepost_comparison.png")
 ```
 
-**Interpretation**: Group 2 showed highly significant symptom improvement (p < 0.001) with a very large effect size (Cohen's d = 5.6). The novel intervention produced substantial clinical improvement.
+**Interpretation**: Group 2 symptoms fell from `r sprintf("%.2f", mean(q3_data$INTAKE))` to `r sprintf("%.2f", mean(q3_data$FUA))`, an average improvement of `r sprintf("%.2f", mean(q3_data$SYMPTOM_CHANGE))` points (95% CI `r round(q3_result$conf.int[1], 2)` to `r round(q3_result$conf.int[2], 2)`, `r p_txt(q3_result$p.value)`, n = `r nrow(q3_data)`). The effect size is `r d_magnitude(q3_effect)` (d_z = `r round(q3_effect, 2)`), and `r round(pct_improved, 1)`% of participants improved. Without a no-treatment control, part of this change could reflect time or regression to the mean.
 
 ---
 
@@ -226,76 +216,25 @@ knitr::include_graphics("outputs/figures/fig3_group2_prepost_comparison.png")
 
 **Question**: Is there a difference in effectiveness between interventions 1 and 2?
 
-**Method**: Independent samples t-test (comparing symptom change)
+**Method**: Welch independent samples t-test on symptom change (intake minus follow-up)
 
-```{r q4-analysis}
-# Complete cases for both groups
-q4_data <- clinical %>% filter(!is.na(SYMPTOM_CHANGE))
-
-group1_change <- q4_data %>% filter(GROUP == "Established") %>% pull(SYMPTOM_CHANGE)
-group2_change <- q4_data %>% filter(GROUP == "New") %>% pull(SYMPTOM_CHANGE)
-
-q4_result <- t.test(group1_change, group2_change)
-q4_effect <- cohen.d(group1_change, group2_change, na.rm = TRUE)
-
-# Display results
-cat("Group 1 (n =", length(group1_change), "): Mean change =", 
-    round(mean(group1_change), 2), "\n")
-cat("Group 2 (n =", length(group2_change), "): Mean change =", 
-    round(mean(group2_change), 2), "\n\n")
-cat("t-statistic:", round(q4_result$statistic, 3), "\n")
-cat("p-value:", round(q4_result$p.value, 4), "\n")
-cat("Cohen's d:", round(q4_effect$estimate, 3), "\n")
+```{r q4-results}
+show_table("outputs/tables/q4_intervention_comparison.csv")
 ```
 
 ```{r q4-figure, fig.cap="Figure 4: Comparison of symptom improvement between treatment groups"}
-knitr::include_graphics("outputs/figures/fig4_intervention_comparison.png")
+fig("fig4_intervention_comparison.png")
 ```
 
-**Interpretation**: No significant difference in effectiveness between interventions (p = 0.252). Both the established and novel treatments produced similar levels of symptom improvement, suggesting the novel intervention is as effective as the established treatment.
+**Interpretation**: Mean improvement was `r round(mean(group1_change), 2)` points for the established intervention (n = `r length(group1_change)`) and `r round(mean(group2_change), 2)` for the new one (n = `r length(group2_change)`). The difference (established minus new) was `r sprintf("%.2f", q4_diff)` points, 95% CI `r round(q4_result$conf.int[1], 2)` to `r round(q4_result$conf.int[2], 2)` (`r p_txt(q4_result$p.value)`; Cohen's d = `r round(q4_effect, 2)`). `r if (q4_result$p.value >= 0.05) "No difference was detected. This is not evidence that the two interventions are equally effective: differences anywhere in the confidence interval are still consistent with the data. Showing the new intervention is \"as good as\" the established one would need a non-inferiority test against a margin chosen in advance." else ""`
 
 ---
 
 # 5. Comprehensive Results Summary
 
 ```{r results-summary-table}
-all_results <- data.frame(
-  Question = c("Q1: Age vs. Symptoms", 
-               "Q2: Torture vs. Symptoms",
-               "Q3: Group 2 Change",
-               "Q4: Intervention Comparison"),
-  Test = c("Pearson Correlation", 
-           "Independent t-test",
-           "Paired t-test",
-           "Independent t-test"),
-  Statistic = c(
-    paste0("r = ", round(q1_result$estimate, 3)),
-    paste0("t = ", round(q2_result$statistic, 3)),
-    paste0("t = ", round(q3_result$statistic, 3)),
-    paste0("t = ", round(q4_result$statistic, 3))
-  ),
-  P_Value = c(
-    round(q1_result$p.value, 4),
-    round(q2_result$p.value, 4),
-    "< 0.001",
-    round(q4_result$p.value, 4)
-  ),
-  Effect_Size = c(
-    "-",
-    paste0("d = ", round(q2_effect$estimate, 3)),
-    paste0("d = ", round(q3_effect$estimate, 3)),
-    paste0("d = ", round(q4_effect$estimate, 3))
-  ),
-  Significant = c("No", "No", "Yes", "No"),
-  Interpretation = c(
-    "No relationship between age and symptoms",
-    "No difference by torture history",
-    "Large symptom improvement in Group 2",
-    "Both interventions equally effective"
-  )
-)
-
-kable(all_results, caption = "Table 3: Summary of All Statistical Analyses")
+kable(read.csv("outputs/tables/comprehensive_results_summary.csv"),
+      caption = "Table 3: Summary of All Statistical Analyses")
 ```
 
 ---
@@ -304,47 +243,30 @@ kable(all_results, caption = "Table 3: Summary of All Statistical Analyses")
 
 ## 6.1 Key Findings
 
-1. **Treatment Effectiveness**: Both the established and novel interventions produced significant symptom improvements with no significant difference between them. This supports the use of the novel intervention as a viable alternative.
+1. **Group 2 improvement**: The new intervention group showed a `r d_magnitude(q3_effect)` reduction in symptoms over three months, which `r if (sig(q3_result$p.value)) "was" else "was not"` statistically significant.
+2. **Comparing interventions**: `r if (sig(q4_result$p.value)) "The two interventions differed significantly in improvement." else "No difference in improvement between the two interventions was detected, but the confidence interval is too wide to conclude they are equivalent."`
+3. **Baseline predictors**: Age `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms in this sample, and torture history `r if (sig(q2_result$p.value)) "was" else "was not"` either.
 
-2. **Baseline Predictors**: Age and torture history were not significantly associated with baseline symptom severity. This suggests that both interventions may be appropriate across different age groups and trauma histories.
+## 6.2 Limitations
 
-3. **Clinical Significance**: The large effect sizes (Cohen's d > 5) indicate not just statistical significance but substantial clinical improvement.
+1. **Simulated data**: Results illustrate the methods; they are not clinical evidence.
+2. **Sample Size**: `r nrow(clinical)` analyzed participants limits statistical power, especially for detecting small differences between interventions.
+3. **Missing Data**: Age missing for `r sum(is.na(clinical$AGE))` participants (`r round(mean(is.na(clinical$AGE)) * 100, 1)`%), follow-up missing for `r sum(is.na(clinical$FUA))`; analyses use complete cases.
+4. **Group imbalance**: Torture history differs between the groups (Table 1).
+5. **Short Follow-up**: 3 months may not capture long-term effects.
+6. **Limited Variables**: No data on potential confounders (SES, social support, comorbidities).
 
-## 6.2 Clinical Implications
+## 6.3 Next Steps
 
-- The novel intervention shows promise and warrants further investigation
-- Both treatments appear effective for war trauma survivors
-- Treatment selection may not need to be tailored based on age or torture history
-- Consistent improvement across participants suggests broad applicability
-
-## 6.3 Limitations
-
-1. **Sample Size**: 100 participants limits statistical power
-2. **Missing Data**: 28% missing age, 4% missing follow-up scores
-3. **Short Follow-up**: 3 months may not capture long-term effects
-4. **Limited Variables**: Missing potential confounders (SES, social support, comorbidities)
-5. **Generalizability**: Results may not extend to other trauma populations
-
-## 6.4 Future Directions
-
-- Conduct longer follow-up studies (6-12 months)
-- Increase sample size for greater power
-- Examine moderators of treatment effectiveness
-- Investigate cost-effectiveness
-- Replicate in diverse trauma populations
+- Adjust the group comparison for baseline symptoms (ANCOVA) and torture history
+- Test non-inferiority of the new intervention against a pre-set margin
+- Check how much the results change if missing values are imputed (sensitivity analysis)
 
 ---
 
 # 7. Conclusions
 
-This randomized clinical trial provides evidence that:
-
-1. ✅ A novel psychological intervention is as effective as an established treatment for reducing symptoms in war trauma survivors
-2. ✅ Both interventions produce large, clinically meaningful improvements
-3. ✅ Treatment effectiveness is consistent across age groups and torture history
-4. ✅ The novel intervention warrants further research and potential implementation
-
-These findings contribute to the evidence base for trauma interventions and support the continued development and evaluation of novel therapeutic approaches.
+In this simulated trial, the new intervention was followed by a `r d_magnitude(q3_effect)` improvement in symptoms, and `r if (sig(q4_result$p.value)) "a significant difference from" else "no difference from"` the established intervention was detected. Whether the new intervention is truly as effective as the established one cannot be settled by these tests and needs a non-inferiority analysis.
 
 ---
 
@@ -366,10 +288,10 @@ sessionInfo()
 
 ## Data Availability
 
-All data and analysis scripts are available in the project repository:  
+All data and analysis scripts are available in the project repository:
 https://github.com/AbdulZarbi/Clinical-Trial-Analysis
 
 ---
 
-**Report Generated**: `r Sys.Date()`  
+**Report Generated**: `r Sys.Date()`
 **Contact**: Abdul Zarbi
