@@ -30,10 +30,10 @@ knitr::opts_knit$set(root.dir = dirname(dirname(knitr::current_input(dir = TRUE)
 
 ```{r run-analysis, include=FALSE}
 # Single source of truth: every number in this report comes from
-# 03_statistical_tests.R, and figures are rebuilt from those same results
-# (run 01_data_cleaning.R first). Nothing below is typed in by hand.
-source("files/03_statistical_tests.R")
-source("files/04_visualizations.R")
+# scripts/02_statistical_tests.R, and figures are rebuilt from those same results
+# (run scripts/01_data_cleaning.R first). Nothing below is typed in by hand.
+source("scripts/02_statistical_tests.R")
+source("scripts/03_visualizations.R")
 library(knitr)
 
 # Result tables with p-values formatted ("< 0.001" instead of kable printing 0)
@@ -47,13 +47,13 @@ sig <- function(p) p < 0.05
 # "p = 0.201" or "p < 0.001" for inline text
 p_txt <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", sprintf("%.3f", p)))
 # Embed a saved figure using its full path, so the self-contained HTML includes it
-# (rel_path = FALSE stops knitr rewriting the path relative to files/)
+# (rel_path = FALSE stops knitr rewriting the path relative to reports/)
 fig <- function(file) {
-  knitr::include_graphics(normalizePath(file.path("outputs/figures", file)), rel_path = FALSE)
+  knitr::include_graphics(normalizePath(file.path("output/figures", file)), rel_path = FALSE)
 }
 
-n_raw <- nrow(readxl::read_excel("data/Clinical_Trial_Dataset.xlsx", sheet = "Raw Data"))
-n_excluded <- nrow(read.csv("outputs/tables/exclusions_log.csv"))
+n_raw <- nrow(readxl::read_excel("excel/Clinical_Trial_Dataset.xlsx", sheet = "Raw Data"))
+n_excluded <- nrow(read.csv("output/tables/exclusions_log.csv"))
 n_g1 <- sum(clinical$GROUP == "Established")
 n_g2 <- sum(clinical$GROUP == "New")
 q4_diff <- unname(q4_result$estimate[1] - q4_result$estimate[2])
@@ -91,8 +91,8 @@ Post-traumatic stress and psychological distress are common among war survivors.
 ## 2.1 Study Design
 
 - **Type**: Randomized Clinical Trial (RCT), simulated data
-- **Sample Size**: `r n_raw` war survivors in the raw data; `r n_excluded` excluded because GROUP was missing or not 1/2 (see `outputs/tables/exclusions_log.csv`); `r nrow(clinical)` analyzed
-- **Out-of-range scores**: the codebook scale is 0-20; `r nrow(read.csv("outputs/tables/out_of_range_log.csv"))` score(s) outside it were set to missing (see `outputs/tables/out_of_range_log.csv`)
+- **Sample Size**: `r n_raw` war survivors in the raw data; `r n_excluded` excluded because GROUP was missing or not 1/2 (see `output/tables/exclusions_log.csv`); `r nrow(clinical)` analyzed
+- **Out-of-range scores**: the codebook scale is 0-20; `r nrow(read.csv("output/tables/out_of_range_log.csv"))` score(s) outside it were set to missing (see `output/tables/out_of_range_log.csv`)
 - **Groups**:
   - Group 1 (Established): Evidence-based intervention (n = `r n_g1`)
   - Group 2 (New): Novel intervention with limited research (n = `r n_g2`)
@@ -165,7 +165,7 @@ kable(baseline_summary, caption = "Table 2: Intake Psychological Distress Scores
 **Method**: Pearson correlation (participants with known age)
 
 ```{r q1-results}
-show_table("outputs/tables/q1_age_intake_correlation.csv")
+show_table("output/tables/q1_age_intake_correlation.csv")
 ```
 
 ```{r q1-figure, fig.cap="Figure 1: Scatterplot showing relationship between age and intake symptoms"}
@@ -183,7 +183,7 @@ fig("fig1_age_intake_correlation.png")
 **Method**: Welch independent samples t-test
 
 ```{r q2-results}
-show_table("outputs/tables/q2_torture_intake_ttest.csv")
+show_table("output/tables/q2_torture_intake_ttest.csv")
 ```
 
 ```{r q2-figure, fig.cap="Figure 2: Bar chart comparing intake symptoms by torture history"}
@@ -201,7 +201,7 @@ fig("fig2_torture_intake_comparison.png")
 **Method**: Paired samples t-test (intake vs. follow-up, same participants)
 
 ```{r q3-results}
-show_table("outputs/tables/q3_group2_paired_ttest.csv")
+show_table("output/tables/q3_group2_paired_ttest.csv")
 ```
 
 ```{r q3-figure, fig.cap="Figure 3: Pre-post comparison for Group 2 participants"}
@@ -219,7 +219,7 @@ fig("fig3_group2_prepost_comparison.png")
 **Method**: Welch independent samples t-test on symptom change (intake minus follow-up)
 
 ```{r q4-results}
-show_table("outputs/tables/q4_intervention_comparison.csv")
+show_table("output/tables/q4_intervention_comparison.csv")
 ```
 
 ```{r q4-figure, fig.cap="Figure 4: Comparison of symptom improvement between treatment groups"}
@@ -233,7 +233,7 @@ fig("fig4_intervention_comparison.png")
 # 5. Comprehensive Results Summary
 
 ```{r results-summary-table}
-kable(read.csv("outputs/tables/comprehensive_results_summary.csv"),
+kable(read.csv("output/tables/comprehensive_results_summary.csv"),
       caption = "Table 3: Summary of All Statistical Analyses")
 ```
 

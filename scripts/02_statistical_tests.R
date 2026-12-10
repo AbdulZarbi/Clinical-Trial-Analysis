@@ -5,7 +5,7 @@
 # Date: February 2026 (fixed December 2026)
 # Purpose: Answer 4 research questions using appropriate statistical tests
 # Input: clinical_clean.rds
-# Output: Statistical results saved to outputs/tables/
+# Output: Statistical results saved to output/tables/
 # ==============================================================================
 
 # Load required packages -------------------------------------------------------
@@ -40,11 +40,11 @@ fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))
 
 # Load cleaned data ------------------------------------------------------------
 cat("\n=== LOADING CLEANED DATA ===\n")
-clinical <- readRDS("data/clinical_clean.rds")
+clinical <- readRDS("data/clean/clinical_clean.rds")
 cat("Dataset loaded:", nrow(clinical), "participants\n\n")
 
 # Create output directories if they don't exist --------------------------------
-dir.create("outputs/tables", showWarnings = FALSE, recursive = TRUE)
+dir.create("output/tables", showWarnings = FALSE, recursive = TRUE)
 
 # ==============================================================================
 # RESEARCH QUESTION 1: Age and Psychological Symptoms at Intake
@@ -92,8 +92,8 @@ q1_summary <- data.frame(
   CI_Upper = round(q1_result$conf.int[2], 3),
   Significant = ifelse(q1_result$p.value < 0.05, "Yes", "No")
 )
-write.csv(q1_summary, "outputs/tables/q1_age_intake_correlation.csv", row.names = FALSE)
-cat("\n✓ Results saved to: outputs/tables/q1_age_intake_correlation.csv\n\n")
+write.csv(q1_summary, "output/tables/q1_age_intake_correlation.csv", row.names = FALSE)
+cat("\n✓ Results saved to: output/tables/q1_age_intake_correlation.csv\n\n")
 
 # ==============================================================================
 # RESEARCH QUESTION 2: Torture History and Psychological Symptoms at Intake
@@ -164,8 +164,8 @@ q2_summary <- data.frame(
   Cohens_d = round(q2_effect, 3),
   Significant = ifelse(q2_result$p.value < 0.05, "Yes", "No")
 )
-write.csv(q2_summary, "outputs/tables/q2_torture_intake_ttest.csv", row.names = FALSE)
-cat("\n✓ Results saved to: outputs/tables/q2_torture_intake_ttest.csv\n\n")
+write.csv(q2_summary, "output/tables/q2_torture_intake_ttest.csv", row.names = FALSE)
+cat("\n✓ Results saved to: output/tables/q2_torture_intake_ttest.csv\n\n")
 
 # ==============================================================================
 # RESEARCH QUESTION 3: Group 2 Symptom Improvement
@@ -243,8 +243,8 @@ q3_summary <- data.frame(
   Pct_Clinical_Improvement = round(pct_clinical, 1),
   Significant = ifelse(q3_result$p.value < 0.05, "Yes", "No")
 )
-write.csv(q3_summary, "outputs/tables/q3_group2_paired_ttest.csv", row.names = FALSE)
-cat("\n✓ Results saved to: outputs/tables/q3_group2_paired_ttest.csv\n\n")
+write.csv(q3_summary, "output/tables/q3_group2_paired_ttest.csv", row.names = FALSE)
+cat("\n✓ Results saved to: output/tables/q3_group2_paired_ttest.csv\n\n")
 
 # ==============================================================================
 # RESEARCH QUESTION 4: Comparing Intervention Effectiveness
@@ -327,8 +327,8 @@ q4_summary <- data.frame(
   Cohens_d = round(q4_effect, 3),
   Significant = ifelse(q4_result$p.value < 0.05, "Yes", "No")
 )
-write.csv(q4_summary, "outputs/tables/q4_intervention_comparison.csv", row.names = FALSE)
-cat("\n✓ Results saved to: outputs/tables/q4_intervention_comparison.csv\n\n")
+write.csv(q4_summary, "output/tables/q4_intervention_comparison.csv", row.names = FALSE)
+cat("\n✓ Results saved to: output/tables/q4_intervention_comparison.csv\n\n")
 
 # ==============================================================================
 # COMPREHENSIVE SUMMARY TABLE
@@ -389,13 +389,13 @@ all_results <- bind_rows(
 )
 
 print(all_results)
-write.csv(all_results, "outputs/tables/comprehensive_results_summary.csv", row.names = FALSE)
-cat("\n✓ Comprehensive summary saved to: outputs/tables/comprehensive_results_summary.csv\n\n")
+write.csv(all_results, "output/tables/comprehensive_results_summary.csv", row.names = FALSE)
+cat("\n✓ Comprehensive summary saved to: output/tables/comprehensive_results_summary.csv\n\n")
 
 # Final message ----------------------------------------------------------------
 cat("========================================\n")
 cat("✓ STATISTICAL ANALYSIS COMPLETE!\n")
 cat("========================================\n")
-cat("All results have been saved to outputs/tables/\n")
-cat("\nNext step: Run 04_visualizations.R to create figures\n")
+cat("All results have been saved to output/tables/\n")
+cat("\nNext step: Run scripts/03_visualizations.R to create figures\n")
 cat("========================================\n")

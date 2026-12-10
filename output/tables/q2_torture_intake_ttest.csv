@@ -1,0 +1,2 @@
+"Research_Question","Test","N_No_Torture","N_Yes_Torture","Mean_No_Torture","Mean_Yes_Torture","Mean_Diff","CI_Lower","CI_Upper","T_Statistic","P_Value","Cohens_d","Significant"
+"Q2: Torture vs. Intake Symptoms","Welch t-test",30,65,10.67,11.82,1.15,-0.21,2.51,1.689,0.0966230042799963,0.372,"No"

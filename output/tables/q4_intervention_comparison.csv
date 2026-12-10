@@ -1,0 +1,2 @@
+"Research_Question","Test","N_Established","N_New","Mean_Change_Established","Mean_Change_New","Mean_Diff","CI_Lower","CI_Upper","T_Statistic","P_Value","Cohens_d","Significant"
+"Q4: Intervention Comparison","Welch t-test",49,41,4.76,5.76,-1,-2.55,0.54,-1.288,0.201104234982457,-0.265,"No"

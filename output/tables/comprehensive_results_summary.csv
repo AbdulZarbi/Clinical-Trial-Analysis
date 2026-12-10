@@ -1,0 +1,5 @@
+"Question","Description","Test","Statistic","P_Value","Effect_Size","Significant","Interpretation"
+"Q1","Age vs. Intake Symptoms","Pearson Correlation","r = 0.156","0.201","-","No","No significant correlation"
+"Q2","Torture vs. Intake Symptoms","Welch t-test","t = 1.689","0.097","d = 0.372","No","No significant difference"
+"Q3","Group 2 Symptom Change","Paired t-test","t = 12.093","< 0.001","d_z = 1.889","Yes","Significant improvement"
+"Q4","Intervention Comparison","Welch t-test","t = -1.288","0.201","d = -0.265","No","No difference detected (not proof of equivalence)"

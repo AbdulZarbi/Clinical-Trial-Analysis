@@ -6,7 +6,7 @@
 # Purpose: Clean and prepare clinical trial data for statistical analysis
 # Input: Clinical_Trial_Dataset.xlsx (Raw Data sheet)
 # Output: clinical_clean.csv and clinical_clean.rds,
-#         outputs/tables/exclusions_log.csv (rows removed and why)
+#         output/tables/exclusions_log.csv (rows removed and why)
 # ==============================================================================
 
 # Load required packages -------------------------------------------------------
@@ -19,7 +19,8 @@ library(tidyr)
 
 # Load raw data ----------------------------------------------------------------
 cat("\n=== LOADING RAW DATA ===\n")
-clinical_raw <- read_excel("data/Clinical_Trial_Dataset.xlsx", sheet = "Raw Data")
+# The workbook holds both the raw data and the original Excel analysis
+clinical_raw <- read_excel("excel/Clinical_Trial_Dataset.xlsx", sheet = "Raw Data")
 
 cat("Original dataset dimensions:", nrow(clinical_raw), "rows x", ncol(clinical_raw), "columns\n")
 cat("Column names:", paste(colnames(clinical_raw), collapse = ", "), "\n")
@@ -55,8 +56,8 @@ exclusions <- clinical_raw %>%
 cat("\nRows excluded (no valid treatment arm):", nrow(exclusions), "\n")
 print(as.data.frame(exclusions[, c("ID", "GROUP", "INTAKE", "FUA", "REASON")]))
 
-dir.create("outputs/tables", showWarnings = FALSE, recursive = TRUE)
-write.csv(exclusions, "outputs/tables/exclusions_log.csv", row.names = FALSE)
+dir.create("output/tables", showWarnings = FALSE, recursive = TRUE)
+write.csv(exclusions, "output/tables/exclusions_log.csv", row.names = FALSE)
 
 # Range check on scores --------------------------------------------------------
 # Codebook sheet: INTAKE and FUA are scored on a 0-20 scale. A value outside
@@ -72,7 +73,7 @@ out_of_range <- clinical_raw %>%
 
 cat("\nScores outside the 0-20 range:", nrow(out_of_range), "\n")
 print(as.data.frame(out_of_range))
-write.csv(out_of_range, "outputs/tables/out_of_range_log.csv", row.names = FALSE)
+write.csv(out_of_range, "output/tables/out_of_range_log.csv", row.names = FALSE)
 
 # Data cleaning steps ----------------------------------------------------------
 cat("\n=== CLEANING DATA ===\n")
@@ -203,13 +204,15 @@ print(fua_summary)
 # Save cleaned data ------------------------------------------------------------
 cat("\n=== SAVING CLEANED DATA ===\n")
 
+dir.create("data/clean", showWarnings = FALSE, recursive = TRUE)
+
 # Save as RDS (preserves factors and data types)
-saveRDS(clinical_clean, "data/clinical_clean.rds")
-cat("✓ Saved as RDS: data/clinical_clean.rds\n")
+saveRDS(clinical_clean, "data/clean/clinical_clean.rds")
+cat("✓ Saved as RDS: data/clean/clinical_clean.rds\n")
 
 # Save as CSV (for Excel/Tableau compatibility)
-write.csv(clinical_clean, "data/clinical_clean.csv", row.names = FALSE)
-cat("✓ Saved as CSV: data/clinical_clean.csv\n")
+write.csv(clinical_clean, "data/clean/clinical_clean.csv", row.names = FALSE)
+cat("✓ Saved as CSV: data/clean/clinical_clean.csv\n")
 
 # Create a data dictionary -----------------------------------------------------
 data_dictionary <- data.frame(
@@ -243,14 +246,14 @@ data_dictionary <- data.frame(
   )
 )
 
-write.csv(data_dictionary, "data/data_dictionary.csv", row.names = FALSE)
-cat("✓ Created data dictionary: data/data_dictionary.csv\n")
+write.csv(data_dictionary, "data/clean/data_dictionary.csv", row.names = FALSE)
+cat("✓ Created data dictionary: data/clean/data_dictionary.csv\n")
 
 # Final message ----------------------------------------------------------------
 cat("\n========================================\n")
 cat("✓ DATA CLEANING COMPLETE!\n")
 cat("========================================\n")
 cat("Next steps:\n")
-cat("1. Run files/03_statistical_tests.R for hypothesis testing\n")
-cat("2. Run files/04_visualizations.R to create figures\n")
+cat("1. Run scripts/02_statistical_tests.R for hypothesis testing\n")
+cat("2. Run scripts/03_visualizations.R to create figures\n")
 cat("========================================\n")

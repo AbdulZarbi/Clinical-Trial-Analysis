@@ -1,0 +1,2 @@
+"Research_Question","Test","Sample_Size","Mean_Intake","Mean_FUA","Mean_Change","CI_Lower","CI_Upper","T_Statistic","DF","P_Value","Cohens_dz","Pct_Improved","Pct_Clinical_Improvement","Significant"
+"Q3: Group 2 Symptom Change","Paired Samples t-test",41,11.39,5.63,5.76,4.79,6.72,12.093,40,6.13186854908118e-15,1.889,95.1,82.9,"Yes"
