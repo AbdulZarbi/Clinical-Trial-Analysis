@@ -4,8 +4,8 @@
 # Author: Abdul Zarbi
 # Date: February 2026 (fixed December 2026)
 # Purpose: Create professional visualizations for all research questions
-# Input: clinical_clean.rds + result tables from 03_statistical_tests.R
-# Output: High-quality figures saved to outputs/figures/
+# Input: clinical_clean.rds + result tables from 02_statistical_tests.R
+# Output: High-quality figures saved to output/figures/
 # ==============================================================================
 
 # Load required packages -------------------------------------------------------
@@ -22,21 +22,21 @@ colors_main <- c("#2C3E50", "#E74C3C", "#3498DB", "#2ECC71")
 
 # Load cleaned data ------------------------------------------------------------
 cat("\n=== LOADING CLEANED DATA ===\n")
-clinical <- readRDS("data/clinical_clean.rds")
+clinical <- readRDS("data/clean/clinical_clean.rds")
 
 # Load test results ------------------------------------------------------------
-# Subtitles are built from the tables 03_statistical_tests.R wrote, so a figure
+# Subtitles are built from the tables 02_statistical_tests.R wrote, so a figure
 # can never show a number that differs from the analysis. Run 03 first.
-q1 <- read.csv("outputs/tables/q1_age_intake_correlation.csv")
-q2 <- read.csv("outputs/tables/q2_torture_intake_ttest.csv")
-q3 <- read.csv("outputs/tables/q3_group2_paired_ttest.csv")
-q4 <- read.csv("outputs/tables/q4_intervention_comparison.csv")
+q1 <- read.csv("output/tables/q1_age_intake_correlation.csv")
+q2 <- read.csv("output/tables/q2_torture_intake_ttest.csv")
+q3 <- read.csv("output/tables/q3_group2_paired_ttest.csv")
+q4 <- read.csv("output/tables/q4_intervention_comparison.csv")
 
 p_text <- function(p) ifelse(p < 0.001, "p < 0.001", sprintf("p = %.3f", p))
 sig_text <- function(p) ifelse(p < 0.05, "significant", "not significant")
 
 # Create output directory if it doesn't exist ----------------------------------
-dir.create("outputs/figures", showWarnings = FALSE, recursive = TRUE)
+dir.create("output/figures", showWarnings = FALSE, recursive = TRUE)
 
 # ==============================================================================
 # FIGURE 1: Age vs. Intake Symptoms (Q1)
@@ -63,9 +63,9 @@ fig1 <- clinical %>%
     axis.title = element_text(face = "bold")
   )
 
-ggsave("outputs/figures/fig1_age_intake_correlation.png", fig1, 
+ggsave("output/figures/fig1_age_intake_correlation.png", fig1, 
        width = 8, height = 6, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig1_age_intake_correlation.png\n")
+cat("✓ Saved: output/figures/fig1_age_intake_correlation.png\n")
 
 # ==============================================================================
 # FIGURE 2: Torture History vs. Intake Symptoms (Q2)
@@ -108,9 +108,9 @@ fig2 <- ggplot(torture_summary, aes(x = TORTURE, y = Mean, fill = TORTURE)) +
   ) +
   ylim(0, max(torture_summary$Mean + torture_summary$SE) * 1.2)
 
-ggsave("outputs/figures/fig2_torture_intake_comparison.png", fig2, 
+ggsave("output/figures/fig2_torture_intake_comparison.png", fig2, 
        width = 8, height = 6, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig2_torture_intake_comparison.png\n")
+cat("✓ Saved: output/figures/fig2_torture_intake_comparison.png\n")
 
 # ==============================================================================
 # FIGURE 3: Group 2 Pre-Post Comparison (Q3)
@@ -160,9 +160,9 @@ fig3 <- ggplot(group2_data, aes(x = Timepoint, y = Score)) +
     legend.position = "none"
   )
 
-ggsave("outputs/figures/fig3_group2_prepost_comparison.png", fig3, 
+ggsave("output/figures/fig3_group2_prepost_comparison.png", fig3, 
        width = 8, height = 6, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig3_group2_prepost_comparison.png\n")
+cat("✓ Saved: output/figures/fig3_group2_prepost_comparison.png\n")
 
 # ==============================================================================
 # FIGURE 4: Intervention Effectiveness Comparison (Q4)
@@ -205,9 +205,9 @@ fig4 <- ggplot(change_summary, aes(x = GROUP, y = Mean_Change, fill = GROUP)) +
   ) +
   ylim(0, max(change_summary$Mean_Change + change_summary$SE) * 1.2)
 
-ggsave("outputs/figures/fig4_intervention_comparison.png", fig4, 
+ggsave("output/figures/fig4_intervention_comparison.png", fig4, 
        width = 8, height = 6, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig4_intervention_comparison.png\n")
+cat("✓ Saved: output/figures/fig4_intervention_comparison.png\n")
 
 # ==============================================================================
 # SUPPLEMENTARY FIGURE: Overall Distribution of Symptom Change
@@ -236,9 +236,9 @@ fig_supp <- clinical %>%
     legend.position = "bottom"
   )
 
-ggsave("outputs/figures/fig_supp_symptom_change_distribution.png", fig_supp, 
+ggsave("output/figures/fig_supp_symptom_change_distribution.png", fig_supp, 
        width = 8, height = 8, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig_supp_symptom_change_distribution.png\n")
+cat("✓ Saved: output/figures/fig_supp_symptom_change_distribution.png\n")
 
 # ==============================================================================
 # COMBINED DEMOGRAPHICS FIGURE
@@ -285,9 +285,9 @@ fig_demo <- (p1 + p2 + p3) +
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
 
-ggsave("outputs/figures/fig_demographics_summary.png", fig_demo, 
+ggsave("output/figures/fig_demographics_summary.png", fig_demo, 
        width = 12, height = 4, dpi = 300, bg = "white")
-cat("✓ Saved: outputs/figures/fig_demographics_summary.png\n")
+cat("✓ Saved: output/figures/fig_demographics_summary.png\n")
 
 # Final message ----------------------------------------------------------------
 cat("\n========================================\n")
@@ -300,6 +300,6 @@ cat("  3. Group 2 pre-post analysis\n")
 cat("  4. Intervention effectiveness comparison\n")
 cat("  5. Symptom change distribution\n")
 cat("  6. Demographics summary\n\n")
-cat("All figures saved to: outputs/figures/\n")
+cat("All figures saved to: output/figures/\n")
 cat("Next step: Review figures and prepare final report\n")
 cat("========================================\n")

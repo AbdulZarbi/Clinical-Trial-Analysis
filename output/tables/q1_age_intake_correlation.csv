@@ -1,0 +1,2 @@
+"Research_Question","Test","Sample_Size","Correlation","P_Value","CI_Lower","CI_Upper","Significant"
+"Q1: Age vs. Intake Symptoms","Pearson Correlation",69,0.156,0.201135033854988,-0.084,0.379,"No"

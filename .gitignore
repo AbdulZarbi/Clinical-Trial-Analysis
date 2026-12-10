@@ -1,4 +1,16 @@
-.Rproj.user
+# R / RStudio
+.Rproj.user/
 .Rhistory
 .RData
 .Ruserdata
+
+# Intermediate R data: rebuilt by scripts/01_data_cleaning.R
+*.rds
+
+# Rendered report: built from reports/analysis_report.Rmd (publishing set up later)
+reports/*.html
+reports/*_files/
+
+# macOS and Office temporary files
+.DS_Store
+~$*

@@ -1,0 +1,6 @@
+"ID","GROUP","GENDER","AGE","TORTURE","INTAKE","FUA","REASON"
+37,NA,"w",49,0,0,0,"GROUP missing"
+45,3,"w",NA,1,15,13,"GROUP = 3 (not a valid arm)"
+46,3,"w",52,1,16,8,"GROUP = 3 (not a valid arm)"
+60,NA,"m",61,0,15,13,"GROUP missing"
+85,NA,"m",NA,1,13,10,"GROUP missing"
