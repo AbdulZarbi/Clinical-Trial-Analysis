@@ -9,5 +9,5 @@
 "Q3","Excel's method",43,"Mean change",5.5814,3.68474e-13
 "Q3","Then pair each person's scores",43,"Mean change",5.5814,5.54559e-15
 "Q3","Then leave out filled-in scores (corrected)",41,"Mean change",5.7561,6.13187e-15
-"Q4","Excel's method",94,"Mean change, Group 1 minus Group 2",-0.875513,0.251594
+"Q4","Excel's method",94,"Mean change, Group 1 minus Group 2",-0.875513,0.251599
 "Q4","Then leave out filled-in scores (corrected)",90,"Mean change, Group 1 minus Group 2",-1.001,0.201104

@@ -12,5 +12,6 @@
 "Q3","Effect size (Cohen's d_z)",,,1.88861,,"Not calculated in Excel"
 "Q4","Group 1 mean change",4.70588,4.70588,4.7551,0.0492197,"Excel filled 2 blank follow-up scores in this group with 8; R leaves them out"
 "Q4","Group 2 mean change",5.5814,5.5814,5.7561,0.174702,"Excel filled 2 blank follow-up scores in this group with 8; R leaves them out"
-"Q4","p-value",0.2516,0.2516,0.201104,-0.0504958,"Excel filled 4 blank follow-up scores with 8; R leaves them out"
+"Q4","t statistic",-1.15389,-1.15389,-1.2883,-0.134407,"Excel filled 4 blank follow-up scores with 8; R leaves them out"
+"Q4","p-value",0.251599,0.251599,0.201104,-0.050495,"Excel filled 4 blank follow-up scores with 8; R leaves them out"
 "Q4","Effect size (Cohen's d)",,,-0.264683,,"Not calculated in Excel"

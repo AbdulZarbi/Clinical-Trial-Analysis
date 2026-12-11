@@ -23,5 +23,7 @@
 "Q4","Group 2 first quartile","Analysis3!BI5",4,4,"Yes"
 "Q4","Group 1 third quartile","Analysis3!BF8",8,8,"Yes"
 "Q4","Group 2 third quartile","Analysis3!BI8",7,7,"Yes"
+"Q4","t statistic","Analysis3!P65",-1.153892546,-1.153892546,"Yes"
+"Q4","df","Analysis3!P64",90,90,"Yes"
+"Q4","p-value","Analysis3!P68",0.2515992323,0.2515992323,"Yes"
 "Q1","Slide 6 'P value' (really r)","Slide 6",0.1371,0.1371,"Yes"
-"Q4","p-value","Slide 9",0.2516,0.2516,"Yes"

@@ -96,6 +96,7 @@ numbers <- bind_rows(
 
   number_row("Q4", "Group 1 mean change", mean(corrected$group1_change), why_q4_group),
   number_row("Q4", "Group 2 mean change", mean(corrected$group2_change), why_q4_group),
+  number_row("Q4", "t statistic", corrected$q4_result$statistic, why_q4_test),
   number_row("Q4", "p-value", corrected$q4_result$p.value, why_q4_test),
   new_row("Q4", "Effect size (Cohen's d)", corrected$q4_effect, no_excel)
 ) %>%
@@ -159,7 +160,8 @@ steps <- bind_rows(
   step_row("Q3", "Then leave out filled-in scores (corrected)", nrow(corrected$q3_data),
            "Mean change", corrected$q3_result, corrected$q3_result$estimate),
 
-  step_row("Q4", "Excel's method", nrow(excel$excel_data), "Mean change, Group 1 minus Group 2", excel$q4_test,
+  step_row("Q4", "Excel's method", nrow(excel$excel_data), "Mean change, Group 1 minus Group 2",
+           list(p.value = excel$q4_p),
            mean_gap(excel$q4_test)),
   step_row("Q4", "Then leave out filled-in scores (corrected)", nrow(corrected$q4_data),
            "Mean change, Group 1 minus Group 2", corrected$q4_result, mean_gap(corrected$q4_result))
@@ -198,14 +200,14 @@ excel_said <- data.frame(
     "Not enough evidence of a difference between the groups (slide 9)"),
   Excel_Significant = c(FALSE, FALSE, TRUE, FALSE),
   Excel_Direction = c(NA, NA, "worsened", NA),
-  Excel_Test = c("None: no p-value calculated", "Not valid: tested averages",
-                 "Wrong type: not paired", "Suitable: Welch t-test (inferred from its p-value)"),
+  Excel_Test = c("None: no p-value for the correlation", "Not valid: tested averages",
+                 "Wrong type: not paired", "Suitable: Welch t-test"),
   Main_Issues = c(
     "Slide 6 labels a correlation (0.1371) as a p-value; 26 ages were filled in",
     paste0("The p-value changes with row order: below 0.05 in about ", q2_share_sig,
            "% of random orders"),
     "Speaker notes say the treatment may not be effective, but scores fell (lower is healthier); slide 8 shows p as 3.68, without x 10^-13, and labels the mean change a correlation",
-    "The test is not saved in the workbook; 4 follow-up scores were filled in; speaker notes suggest similar effects, which this test can't show")
+    "4 follow-up scores were filled in; speaker notes suggest similar effects, which this test can't show")
 )
 
 # The same facts from the corrected analysis. A positive Q3 change (intake minus
@@ -250,7 +252,7 @@ print(conclusions %>% select(Question, Excel_Test, R_Conclusion, Same_Conclusion
 from_slides <- grepl("^Slide", excel$results$Excel_Source)
 cat("\nExcel numbers checked and reproduced in R:", sum(excel$results$Match == "Yes"), "of",
     nrow(excel$results), "(", sum(!from_slides), "from the workbook,",
-    sum(from_slides), "from the slides )\n")
+    sum(from_slides), "from slide 6 )\n")
 cat("Conclusions the corrected analysis agrees with:",
     sum(conclusions$Same_Conclusion == "Yes"), "of", nrow(conclusions), "\n")
 cat("Conclusions that came from a suitable test:",

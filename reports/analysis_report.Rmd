@@ -29,11 +29,12 @@ knitr::opts_knit$set(root.dir = dirname(dirname(knitr::current_input(dir = TRUE)
 ```
 
 ```{r run-analysis, include=FALSE}
-# Single source of truth: every number in this report comes from
-# scripts/02_statistical_tests.R, and figures are rebuilt from those same results
-# (run scripts/01_data_cleaning.R first). Nothing below is typed in by hand.
+# Single source of truth: the results in this report come from the scripts below,
+# so they are not typed in by hand (run scripts/01_data_cleaning.R first).
+# Script 05 runs the Excel replication (04) and keeps it in its own environment.
 source("scripts/02_statistical_tests.R")
 source("scripts/03_visualizations.R")
+source("scripts/05_compare_excel_vs_r.R")
 library(knitr)
 
 # Result tables with p-values formatted ("< 0.001" instead of kable printing 0)
@@ -68,6 +69,7 @@ This report analyzes a **simulated** (imaginary) randomized clinical trial compa
 - Group 2 (new intervention) improved by `r round(mean(q3_data$SYMPTOM_CHANGE), 2)` points on average (`r p_txt(q3_result$p.value)`; Cohen's d_z = `r round(q3_effect, 2)`, `r d_magnitude(q3_effect)`).
 - The difference in improvement (established minus new) was `r sprintf("%.2f", q4_diff)` points (95% CI `r round(q4_result$conf.int[1], 2)` to `r round(q4_result$conf.int[2], 2)`; `r p_txt(q4_result$p.value)`). `r if (sig(q4_result$p.value)) "The difference was statistically significant." else "No difference was detected, but this test cannot show the two are equally effective."`
 - Age (r = `r round(q1_result$estimate, 2)`, `r p_txt(q1_result$p.value)`) `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms. Torture history (`r p_txt(q2_result$p.value)`) `r if (sig(q2_result$p.value)) "was" else "was not"` significantly associated with them.
+- I first did this analysis in Excel. R reproduced all `r nrow(excel$results)` Excel numbers I checked. The corrected R analysis agrees with `r sum(conclusions$Same_Conclusion == "Yes")` of my `r nrow(conclusions)` Excel conclusions, but only `r sum(grepl("^Suitable", conclusions$Excel_Test))` of those conclusions came from a suitable test. The one that did not hold, Q3, said symptoms got worse when they had improved (section 6).
 
 ---
 
@@ -75,7 +77,7 @@ This report analyzes a **simulated** (imaginary) randomized clinical trial compa
 
 ## 1.1 Research Context
 
-Post-traumatic stress and psychological distress are common among war survivors. This study evaluates a novel intervention compared to an established, evidence-based treatment. The dataset is simulated for training purposes; it describes no real people.
+Post-traumatic stress and psychological distress are common among war survivors. This study evaluates a novel intervention compared to an established, evidence-based treatment. The dataset is simulated and came with a job interview exercise; it describes no real people.
 
 ## 1.2 Research Questions
 
@@ -270,15 +272,101 @@ kable(read.csv("output/tables/comprehensive_results_summary.csv"),
 
 ---
 
-# 6. Discussion
+# 6. Excel vs R: How Accurate Was the Original Analysis?
 
-## 6.1 Key Findings
+I first analyzed this dataset in Excel, then redid the analysis in R. To find out how accurate the Excel version was, I used R in two ways: first to repeat Excel's exact steps, then to run the corrected analysis in section 4. The repeated steps match Excel, so any difference between Excel's numbers and the corrected ones comes from the data and methods I chose, not from Excel's arithmetic.
+
+In this section, "Excel" means my original analysis in Excel, not the software.
+
+## 6.1 Did the Conclusions Hold?
+
+```{r excel-conclusions}
+conclusions %>%
+  select(Question, Excel_Conclusion, Excel_Test, R_Conclusion, Same_Conclusion) %>%
+  kable(col.names = c("Question", "Excel conclusion", "Test used in Excel",
+                      "Corrected R conclusion", "Same conclusion?"),
+        caption = "Table 4: Excel conclusions compared with the corrected analysis")
+```
+
+*"Yes" means the corrected analysis reaches the same conclusion, not that the Excel method was right.*
+
+- **Arithmetic**: R reproduced all `r nrow(excel$results)` Excel numbers I checked (`r sum(!from_slides)` from the workbook and `r sum(from_slides)` from slide 6).
+- **Conclusions**: the corrected analysis agrees with `r sum(conclusions$Same_Conclusion == "Yes")` of my `r nrow(conclusions)` Excel conclusions, but only `r sum(grepl("^Suitable", conclusions$Excel_Test))` of those conclusions (Q4) came from a suitable test.
+- **Q3 was reversed**: my speaker notes for slide 8 said Group 2's symptoms got worse. In the Excel data, the average score fell from `r sprintf("%.2f", mean(excel$group2$INTAKE))` to `r sprintf("%.2f", mean(excel$group2$FUA))`, and a lower score is healthier, so symptoms improved.
+- **Q2 agreed by luck**: my Excel test compared averages of the scores instead of the scores themselves, so its p-value depended on the order of the rows. In 5,000 random orders, it gave p < 0.05, the opposite conclusion, about `r q2_share_sig`% of the time.
+- **Q1 had no test behind it**: I calculated a correlation but no p-value for it, and slide 6 labels a correlation as a p-value.
+- **Slide 8 has two labeling errors**: it shows the Q3 p-value as 3.68, without the "&times; 10^&minus;13^", and calls the mean change a correlation.
+
+## 6.2 The Numbers Side by Side
+
+```{r excel-numbers}
+# Each number gets a format that suits it: counts whole, p-values to 3 decimals
+# (or powers of ten when tiny), correlations to 3 decimals, the rest to 2
+format_value <- function(value, measure) {
+  if (is.na(value)) return("&ndash;")
+  if (measure == "Participants") return(sprintf("%.0f", value))
+  if (measure == "p-value" && value < 0.001) {
+    if (value == 0) return("&lt; 10^&minus;300^")
+    # Split R's own scientific format ("3.68e-13") into its two parts
+    parts <- strsplit(sprintf("%.2e", value), "e")[[1]]
+    # HTML codes for the symbols, because typed symbols fail on computers whose text
+    # encoding is not UTF-8. &nbsp; and &minus; keep the number on one line
+    return(sprintf("%s&nbsp;&times;&nbsp;10^&minus;%d^", parts[1], abs(as.integer(parts[2]))))
+  }
+  if (measure %in% c("p-value", "Correlation r")) return(sprintf("%.3f", value))
+  sprintf("%.2f", value)
+}
+
+numbers %>%
+  mutate(
+    across(c(Excel, R_Replication, R_Corrected),
+           ~ mapply(format_value, .x, Measure)),
+    Question = ifelse(Question == "Prep", "Data", Question),
+    Measure = sub("Correlation r", "Correlation&nbsp;r", Measure)
+  ) %>%
+  select(Question, Measure, Excel, R_Replication, R_Corrected, Why) %>%
+  kable(col.names = c("Question", "Measure", "Excel", "R, using Excel's method",
+                      "R, corrected", "Why they differ"),
+        align = "llrrrl",
+        caption = "Table 5: Excel results, the same steps in R, and the corrected analysis")
+```
+
+*A dash means Excel did not calculate it. Mean change = intake minus follow-up, so a positive number means symptoms improved. It is calculated from unrounded scores, so it can differ slightly from the difference between the rounded averages in section 6.1. ID 29 was left out of the two Excel correlations in this table because a text note had replaced that person's intake score; the 0.1371 on slide 6 includes ID 29.*
+
+## 6.3 Which Corrections Mattered?
+
+Within each question, each row keeps the changes above it and adds one more. The difference between two rows shows the effect of that one change.
+
+```{r excel-steps}
+steps %>%
+  mutate(Estimate = mapply(format_value, Estimate, Measure),
+         P_Value = mapply(format_value, P_Value, "p-value")) %>%
+  kable(col.names = c("Question", "Step", "N", "Measure", "Estimate", "p-value"),
+        align = "llrlrr",
+        caption = "Table 6: From the Excel result to the corrected one, one change at a time")
+```
+
+For Q2, testing the scores instead of averages changed the p-value the most. For Q3, pairing each person's scores made the p-value smaller but left the mean change the same. No correction changed whether a result was statistically significant (p < 0.05).
+
+## 6.4 What I Learned
+
+- **Matching numbers do not prove a right answer.** R matches every Excel number I checked, including those from a test that was not valid.
+- **Check the direction, not only the p-value.** The Q3 p-value was tiny, but my notes still described the change backwards.
+- **Make every step visible.** The Q2 averages sat in a helper column, where it was easy to miss that each row averaged a different set of scores. In R, each step is written in the script, where it can be read and checked.
+
+The full list of Excel steps is in `excel/EXCEL_METHODS.md`, and the comparison is built by `scripts/05_compare_excel_vs_r.R`.
+
+---
+
+# 7. Discussion
+
+## 7.1 Key Findings
 
 1. **Group 2 improvement**: The new intervention group showed a `r d_magnitude(q3_effect)` reduction in symptoms over three months, which `r if (sig(q3_result$p.value)) "was" else "was not"` statistically significant.
 2. **Comparing interventions**: `r if (sig(q4_result$p.value)) "The two interventions differed significantly in improvement." else "No difference in improvement between the two interventions was detected, but the confidence interval is too wide to conclude they are equivalent."`
 3. **Baseline predictors**: Age `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms in this sample. Torture history `r if (sig(q2_result$p.value)) "was" else "was not"` significantly associated with them.
 
-## 6.2 Limitations
+## 7.2 Limitations
 
 1. **Simulated data**: Results illustrate the methods; they are not clinical evidence.
 2. **Sample Size**: `r nrow(clinical)` analyzed participants limit statistical power, especially for detecting small differences between interventions.
@@ -287,20 +375,20 @@ kable(read.csv("output/tables/comprehensive_results_summary.csv"),
 5. **Short Follow-up**: 3 months may not capture long-term effects.
 6. **Limited Variables**: No data on potential confounders (SES, social support, comorbidities).
 
-## 6.3 Next Steps
+## 7.3 Next Steps
 
 - Test whether the new intervention is no worse than the established one (a non-inferiority test), using a margin justified by outside evidence
 - Use multiple imputation for missing ages and follow-up scores in the robustness checks, instead of one fill-in value
 
 ---
 
-# 7. Conclusions
+# 8. Conclusions
 
 In this simulated trial, the new intervention was followed by a `r d_magnitude(q3_effect)` improvement in symptoms, and `r if (sig(q4_result$p.value)) "a significant difference from" else "no difference from"` the established intervention was detected. Whether the new intervention is truly as effective as the established one cannot be settled by these tests and needs a non-inferiority analysis.
 
 ---
 
-# 8. References
+# 9. References
 
 - Cohen, J. (1988). *Statistical power analysis for the behavioral sciences* (2nd ed.). Erlbaum.
 - American Psychological Association. (2017). *Clinical practice guideline for the treatment of PTSD*.

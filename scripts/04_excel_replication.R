@@ -108,8 +108,11 @@ q2_p <- 2 * pt(-abs(unname(q2_test$statistic)), df = q2_df)
 q3_test <- t.test(group2$INTAKE, group2$FUA, var.equal = TRUE)
 
 # Q4 comparison ----------------------------------------------------------------
-# The workbook has no test; the slide's p-value matches a Welch t-test on CHANGE
+# ToolPak Welch t-test on the change scores (Analysis3, O57:Q69). As in Q2, the
+# ToolPak rounds df to a whole number (here 90) before it calculates p
 q4_test <- t.test(group1$CHANGE, group2$CHANGE, var.equal = FALSE)
+q4_df <- round(unname(q4_test$parameter))
+q4_p <- 2 * pt(-abs(unname(q4_test$statistic)), df = q4_df)
 
 # Excel's QUARTILE.EXC is R's quantile type 6
 quartile_exc <- function(x, q) quantile(x, q, type = 6)
@@ -148,12 +151,14 @@ results <- bind_rows(
   compare("Q4", "Group 2 first quartile", "Analysis3!BI5", excel_cell("Analysis3", "BI5"), quartile_exc(group2$CHANGE, 0.25)),
   compare("Q4", "Group 1 third quartile", "Analysis3!BF8", excel_cell("Analysis3", "BF8"), quartile_exc(group1$CHANGE, 0.75)),
   compare("Q4", "Group 2 third quartile", "Analysis3!BI8", excel_cell("Analysis3", "BI8"), quartile_exc(group2$CHANGE, 0.75)),
+  compare("Q4", "t statistic", "Analysis3!P65", excel_cell("Analysis3", "P65"), q4_test$statistic),
+  compare("Q4", "df", "Analysis3!P64", excel_cell("Analysis3", "P64"), q4_df),
+  compare("Q4", "p-value", "Analysis3!P68", excel_cell("Analysis3", "P68"), q4_p),
 
-  # These two appear only on the slides, so they are typed in from there and can
-  # only be checked to the 4 decimals shown. Slide 6 calls its value a p-value,
-  # but it is the correlation r on all 94 rows.
-  compare("Q1", "Slide 6 'P value' (really r)", "Slide 6", 0.1371, round(cor(excel_data$AGE, excel_data$INTAKE), 4)),
-  compare("Q4", "p-value", "Slide 9", 0.2516, round(q4_test$p.value, 4))
+  # This one appears only on a slide, so it is typed in from there and can only be
+  # checked to the 4 decimals shown. Slide 6 calls it a p-value, but it is the
+  # correlation r on all 94 rows.
+  compare("Q1", "Slide 6 'P value' (really r)", "Slide 6", 0.1371, round(cor(excel_data$AGE, excel_data$INTAKE), 4))
 ) %>%
   mutate(
     # Relative gap, so very small p-values are judged fairly. 1e-8 allows only
