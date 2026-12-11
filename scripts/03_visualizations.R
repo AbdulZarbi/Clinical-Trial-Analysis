@@ -26,7 +26,7 @@ clinical <- readRDS("data/clean/clinical_clean.rds")
 
 # Load test results ------------------------------------------------------------
 # Subtitles are built from the tables 02_statistical_tests.R wrote, so a figure
-# can never show a number that differs from the analysis. Run 03 first.
+# can never show a number that differs from the analysis. Run 02 first.
 q1 <- read.csv("output/tables/q1_age_intake_correlation.csv")
 q2 <- read.csv("output/tables/q2_torture_intake_ttest.csv")
 q3 <- read.csv("output/tables/q3_group2_paired_ttest.csv")

@@ -67,7 +67,7 @@ This report analyzes a **simulated** (imaginary) randomized clinical trial compa
 
 - Group 2 (new intervention) improved by `r round(mean(q3_data$SYMPTOM_CHANGE), 2)` points on average (`r p_txt(q3_result$p.value)`; Cohen's d_z = `r round(q3_effect, 2)`, `r d_magnitude(q3_effect)`).
 - The difference in improvement (established minus new) was `r sprintf("%.2f", q4_diff)` points (95% CI `r round(q4_result$conf.int[1], 2)` to `r round(q4_result$conf.int[2], 2)`; `r p_txt(q4_result$p.value)`). `r if (sig(q4_result$p.value)) "The difference was statistically significant." else "No difference was detected, but this test cannot show the two are equally effective."`
-- Age (r = `r round(q1_result$estimate, 2)`, `r p_txt(q1_result$p.value)`) `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms; torture history (`r p_txt(q2_result$p.value)`) `r if (sig(q2_result$p.value)) "was" else "was not"` either.
+- Age (r = `r round(q1_result$estimate, 2)`, `r p_txt(q1_result$p.value)`) `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms. Torture history (`r p_txt(q2_result$p.value)`) `r if (sig(q2_result$p.value)) "was" else "was not"` significantly associated with them.
 
 ---
 
@@ -108,8 +108,9 @@ Post-traumatic stress and psychological distress are common among war survivors.
 
 ## 2.3 Statistical Analyses
 
-- Missing values were **not** imputed; each test uses the participants with data for the variables it needs (complete cases per question).
+- Missing values were **not** imputed in the main analyses; each test uses the participants with data for the variables it needs (complete cases per question).
 - Q1: Pearson correlation. Q2: Welch t-test (unequal variances) with Cohen's d. Q3: paired t-test with Cohen's d_z (mean change / SD of change). Q4: Welch t-test on symptom change with Cohen's d and a 95% confidence interval for the difference.
+- Robustness checks (section 4.5) repeat the tests with other reasonable analysis choices. They do not replace the main results.
 - Significance level 0.05, two-sided.
 
 ---
@@ -230,6 +231,36 @@ fig("fig4_intervention_comparison.png")
 
 ---
 
+## 4.5 Robustness Checks
+
+**Question**: Would the conclusions change with other reasonable analysis choices?
+
+**Method**: The checks do the following:
+
+- fill in blank values with those used in the original Excel analysis of these data
+- keep the out-of-range follow-up score instead of setting it to missing
+- use rank-based tests, which do not assume normally distributed data (Q2, Q3 and Q4)
+- adjust Q4 for baseline differences: first intake score, then intake score and torture history. This uses analysis of covariance (ANCOVA) with HC3 robust standard errors, because symptom change varied more in the established group.
+
+A conclusion counts as changed if a result crosses p = 0.05, or if a significant result changes direction. The missing-value and out-of-range checks do not apply to Q2, because torture history and intake score are complete and in range.
+
+```{r robustness}
+robustness %>%
+  mutate(P_Value = fmt_p(P_Value)) %>%
+  select(-Same_Conclusion) %>%
+  kable(col.names = c("Question", "Check", "Test", "N", "Measure", "Estimate",
+                      "95% CI lower", "95% CI upper", "p-value", "Effect size"),
+        digits = 2)
+```
+
+*d_z divides the mean change by the SD of the changes; d_av divides it by the average of the intake and follow-up SDs.*
+
+**Interpretation**: `r sum(robustness$Same_Conclusion == "No", na.rm = TRUE)` of the `r sum(robustness$Check != "Main result")` checks changed a conclusion. For Q4, the difference (established minus new; negative means the new group improved more) went from `r sprintf("%.2f", q4_diff)` points to `r sprintf("%.2f", q4_both_res$estimate)` after adjusting for intake score and torture history (95% CI `r sprintf("%.2f", q4_both_res$conf.int[1])` to `r sprintf("%.2f", q4_both_res$conf.int[2])`, `r p_txt(q4_both_res$p.value)`). `r if (!sig(q4_both_res$p.value)) sprintf("This does not show that the interventions are equally effective: the interval includes differences of up to %.1f points in favor of the new intervention and %.1f in favor of the established one.", abs(q4_both_res$conf.int[1]), q4_both_res$conf.int[2]) else ""`
+
+The residuals of that adjusted model were `r if (sig(q4_resid_p)) "not normally distributed" else "consistent with a normal distribution"` (Shapiro-Wilk `r p_txt(q4_resid_p)`). The rank-based check for Q4 does not assume normality, but it also does not adjust for intake score or torture history. It put the typical difference (the median of all established-versus-new pairs) at `r sprintf("%.1f", round(q4_wilcox$estimate, 1) + 0)` points (95% CI `r sprintf("%.1f", q4_wilcox$conf.int[1])` to `r sprintf("%.1f", q4_wilcox$conf.int[2])`, `r p_txt(q4_wilcox$p.value)`). Median improvement was `r median(group1_change)` points in the established group and `r median(group2_change)` in the new group`r if (sign(median(group1_change) - median(group2_change)) == -sign(q4_diff)) ", so which group looks better depends on whether means or medians are compared" else ""`.
+
+---
+
 # 5. Comprehensive Results Summary
 
 ```{r results-summary-table}
@@ -245,22 +276,21 @@ kable(read.csv("output/tables/comprehensive_results_summary.csv"),
 
 1. **Group 2 improvement**: The new intervention group showed a `r d_magnitude(q3_effect)` reduction in symptoms over three months, which `r if (sig(q3_result$p.value)) "was" else "was not"` statistically significant.
 2. **Comparing interventions**: `r if (sig(q4_result$p.value)) "The two interventions differed significantly in improvement." else "No difference in improvement between the two interventions was detected, but the confidence interval is too wide to conclude they are equivalent."`
-3. **Baseline predictors**: Age `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms in this sample, and torture history `r if (sig(q2_result$p.value)) "was" else "was not"` either.
+3. **Baseline predictors**: Age `r if (sig(q1_result$p.value)) "was" else "was not"` significantly associated with intake symptoms in this sample. Torture history `r if (sig(q2_result$p.value)) "was" else "was not"` significantly associated with them.
 
 ## 6.2 Limitations
 
 1. **Simulated data**: Results illustrate the methods; they are not clinical evidence.
-2. **Sample Size**: `r nrow(clinical)` analyzed participants limits statistical power, especially for detecting small differences between interventions.
-3. **Missing Data**: Age missing for `r sum(is.na(clinical$AGE))` participants (`r round(mean(is.na(clinical$AGE)) * 100, 1)`%), follow-up missing for `r sum(is.na(clinical$FUA))`; analyses use complete cases.
-4. **Group imbalance**: Torture history differs between the groups (Table 1).
+2. **Sample Size**: `r nrow(clinical)` analyzed participants limit statistical power, especially for detecting small differences between interventions.
+3. **Missing Data**: Age is missing for `r sum(is.na(clinical$AGE))` participants (`r round(mean(is.na(clinical$AGE)) * 100, 1)`%), and follow-up is missing for `r sum(is.na(clinical$FUA))`, including the out-of-range score set to missing. The main analyses use complete cases. The checks that fill in blanks use one value per variable, which makes the results look more certain than they are.
+4. **Group imbalance**: Torture history differs between the groups (Table 1). Section 4.5 adjusts the Q4 comparison for it, but not for age, gender or anything the study did not measure.
 5. **Short Follow-up**: 3 months may not capture long-term effects.
 6. **Limited Variables**: No data on potential confounders (SES, social support, comorbidities).
 
 ## 6.3 Next Steps
 
-- Adjust the group comparison for baseline symptoms (ANCOVA) and torture history
-- Test non-inferiority of the new intervention against a pre-set margin
-- Check how much the results change if missing values are imputed (sensitivity analysis)
+- Test whether the new intervention is no worse than the established one (a non-inferiority test), using a margin justified by outside evidence
+- Use multiple imputation for missing ages and follow-up scores in the robustness checks, instead of one fill-in value
 
 ---
 
