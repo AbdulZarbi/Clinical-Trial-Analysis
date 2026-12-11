@@ -1,0 +1,13 @@
+"Question","Step","N","Measure","Estimate","P_Value"
+"Q1","Excel's method (p-value added in R)",93,"Correlation r",0.146491,0.161161
+"Q1","Then include ID 29",94,"Correlation r",0.137078,0.187682
+"Q1","Then include ID 75",95,"Correlation r",0.137853,0.182793
+"Q1","Then use known ages only (corrected)",69,"Correlation r",0.155797,0.201135
+"Q2","Excel's method",94,"Torture minus no torture (averages)",0.144006,0.17594
+"Q2","Then test the scores, not the averages",94,"Torture minus no torture (scores)",1.16146,0.0945492
+"Q2","Then include ID 75 (corrected)",95,"Torture minus no torture (scores)",1.14872,0.096623
+"Q3","Excel's method",43,"Mean change",5.5814,3.68474e-13
+"Q3","Then pair each person's scores",43,"Mean change",5.5814,5.54559e-15
+"Q3","Then leave out filled-in scores (corrected)",41,"Mean change",5.7561,6.13187e-15
+"Q4","Excel's method",94,"Mean change, Group 1 minus Group 2",-0.875513,0.251599
+"Q4","Then leave out filled-in scores (corrected)",90,"Mean change, Group 1 minus Group 2",-1.001,0.201104

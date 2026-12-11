@@ -26,7 +26,7 @@ clinical <- readRDS("data/clean/clinical_clean.rds")
 
 # Load test results ------------------------------------------------------------
 # Subtitles are built from the tables 02_statistical_tests.R wrote, so a figure
-# can never show a number that differs from the analysis. Run 03 first.
+# can never show a number that differs from the analysis. Run 02 first.
 q1 <- read.csv("output/tables/q1_age_intake_correlation.csv")
 q2 <- read.csv("output/tables/q2_torture_intake_ttest.csv")
 q3 <- read.csv("output/tables/q3_group2_paired_ttest.csv")
@@ -55,7 +55,7 @@ fig1 <- clinical %>%
                        q1$Sample_Size),
     x = "Age (years)",
     y = "Psychological Distress Score at Intake",
-    caption = "Note: Higher scores indicate greater distress"
+    caption = "Note: Higher scores indicate greater distress\nSource: simulated trial data"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -98,7 +98,7 @@ fig2 <- ggplot(torture_summary, aes(x = TORTURE, y = Mean, fill = TORTURE)) +
     x = "Torture History",
     y = "Mean Psychological Distress Score",
     # Plain "+/-": the PNG device can't draw the ± symbol and prints ".."
-    caption = "Error bars show mean +/- 1 SE"
+    caption = "Error bars show mean +/- 1 SE\nSource: simulated trial data"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -151,7 +151,7 @@ fig3 <- ggplot(group2_data, aes(x = Timepoint, y = Score)) +
                        q3$Sample_Size),
     x = "",
     y = "Psychological Distress Score",
-    caption = "Note: Lines connect individual participants; diamond = mean"
+    caption = "Note: Lines connect individual participants; diamond = mean\nSource: simulated trial data"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -195,7 +195,7 @@ fig4 <- ggplot(change_summary, aes(x = GROUP, y = Mean_Change, fill = GROUP)) +
                        q4$CI_Lower, q4$CI_Upper),
     x = "Treatment Group",
     y = "Mean Symptom Change\n(Higher = More Improvement)",
-    caption = "Error bars show mean +/- 1 SE\nPositive values indicate symptom reduction"
+    caption = "Error bars show mean +/- 1 SE\nPositive values indicate symptom reduction\nSource: simulated trial data"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -226,7 +226,8 @@ fig_supp <- clinical %>%
     subtitle = "Positive values indicate improvement (symptom reduction)",
     x = "Symptom Change Score",
     y = "Frequency (Number of Participants)",
-    fill = "Treatment Group"
+    fill = "Treatment Group",
+    caption = "Source: simulated trial data"
   ) +
   theme(
     plot.title = element_text(face = "bold", size = 14),
@@ -282,6 +283,7 @@ library(patchwork)
 fig_demo <- (p1 + p2 + p3) + 
   plot_annotation(
     title = "Demographic Characteristics by Treatment Group",
+    caption = "Source: simulated trial data",
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
 

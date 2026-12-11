@@ -1,0 +1,15 @@
+"Question","Check","Test","N","Measure","Estimate","CI_Lower","CI_Upper","P_Value","Effect_Size","Same_Conclusion"
+"Q1","Main result","Pearson correlation",69,"r",0.156,-0.084,0.379,0.201135033854988,"-",NA
+"Q1","Fill missing ages with 47 (Excel's value)","Pearson correlation",95,"r",0.138,-0.066,0.33,0.182792780303273,"-","Yes"
+"Q2","Main result","Welch t-test",95,"Torture yes - no (points)",1.149,-0.213,2.51,0.0966230042799963,"d = 0.37",NA
+"Q2","No normality assumption","Wilcoxon rank-sum",95,"Torture yes - no (typical shift, points)",1,0,2,0.0982056351748944,"-","Yes"
+"Q3","Main result","Paired t-test",41,"Mean change (points)",5.756,4.794,6.718,6.13186854908118e-15,"d_z = 1.89; d_av = 1.89",NA
+"Q3","No normality assumption","Wilcoxon signed-rank",41,"Typical change (pseudomedian, points)",5.5,5,6.5,3.70430488287307e-08,"-","Yes"
+"Q3","Keep FUA = 21 (ID 75)","Paired t-test",42,"Mean change (points)",5.381,4.175,6.587,2.83466249982962e-11,"d_z = 1.39","Yes"
+"Q3","Fill blank FUA with 8 (Excel's value)","Paired t-test",43,"Mean change (points)",5.581,4.631,6.532,5.54559048709869e-15,"d_z = 1.81","Yes"
+"Q4","Main result","Welch t-test",90,"Established - New (points)",-1.001,-2.546,0.544,0.201104234982457,"d = -0.26",NA
+"Q4","Adjust for intake","ANCOVA, HC3 robust SE",90,"Established - New (points)",-1.085,-2.534,0.363,0.139916663786161,"-","Yes"
+"Q4","Adjust for intake and torture history","ANCOVA, HC3 robust SE",90,"Established - New (points)",-0.753,-2.473,0.967,0.386730182342894,"-","Yes"
+"Q4","No normality assumption","Wilcoxon rank-sum",90,"Established - New (typical shift, points)",0,-2,1,0.591287352279126,"-","Yes"
+"Q4","Keep FUA = 21 (ID 75)","Welch t-test",91,"Established - New (points)",-0.626,-2.328,1.076,0.466902590731175,"d = -0.15","Yes"
+"Q4","Fill blank FUA with 8 (Excel's value)","Welch t-test",94,"Established - New (points)",-0.876,-2.383,0.632,0.251594158504705,"d = -0.23","Yes"

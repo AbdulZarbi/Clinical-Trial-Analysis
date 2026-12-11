@@ -3,8 +3,9 @@
 # ==============================================================================
 # Author: Abdul Zarbi
 # Date: February 2026 (fixed December 2026)
-# Purpose: Answer 4 research questions using appropriate statistical tests
-# Input: clinical_clean.rds
+# Purpose: Answer 4 research questions using appropriate statistical tests, then
+#          check whether other reasonable choices change the conclusions
+# Input: clinical_clean.rds, output/tables/out_of_range_log.csv (both from script 01)
 # Output: Statistical results saved to output/tables/
 # ==============================================================================
 
@@ -391,6 +392,216 @@ all_results <- bind_rows(
 print(all_results)
 write.csv(all_results, "output/tables/comprehensive_results_summary.csv", row.names = FALSE)
 cat("\n✓ Comprehensive summary saved to: output/tables/comprehensive_results_summary.csv\n\n")
+
+# ==============================================================================
+# ROBUSTNESS CHECKS: do the conclusions survive other reasonable choices?
+# ==============================================================================
+# The tests above stay the main results. The checks below ask whether another
+# choice would change a conclusion. They are not extra chances to find p < 0.05.
+# The missing-value and out-of-range checks do not apply to Q2: TORTURE and INTAKE
+# are complete and in range, so Q2 gets only a rank-based check.
+cat("========================================\n")
+cat("ROBUSTNESS CHECKS\n")
+cat("========================================\n\n")
+
+# Helpers ----------------------------------------------------------------------
+# Average-SD effect size: mean change / average of the two SDs. Unlike d_z, it
+# does not depend on how strongly the before and after scores are correlated
+cohens_dav <- function(before, after) {
+  mean(before - after) / ((sd(before) + sd(after)) / 2)
+}
+
+# One coefficient from a linear model with HC3 robust standard errors, which do
+# not assume the two groups vary equally (the same reason Q4 uses Welch)
+robust_coef <- function(model, term) {
+  X <- model.matrix(model)
+  bread <- solve(crossprod(X))
+  # HC3 scales each residual up by its leverage (how unusual that row's inputs are)
+  e <- resid(model) / (1 - hatvalues(model))
+  se <- sqrt(diag(bread %*% crossprod(X * e) %*% bread))[term]
+  est <- coef(model)[term]
+  df <- df.residual(model)
+  list(estimate = unname(est),
+       conf.int = unname(est + c(-1, 1) * qt(0.975, df) * se),
+       p.value = unname(2 * pt(-abs(est / se), df)))
+}
+
+# One row of the results table. Values stay unrounded here: rounding twice (to 3
+# decimals, then to 2 in the report) can give a wrong last digit
+check_row <- function(question, check, test, n, measure, estimate, ci, p, effect = "-") {
+  data.frame(Question = question, Check = check, Test = test, N = n,
+             Measure = measure, Estimate = estimate,
+             CI_Lower = ci[1], CI_Upper = ci[2],
+             P_Value = p, Effect_Size = effect)
+}
+
+# Alternative versions of the data ---------------------------------------------
+# Version A: keep the out-of-range score that 01_data_cleaning.R set to missing
+oor <- read.csv("output/tables/out_of_range_log.csv")
+# The code below expects at least one logged score, all of them follow-up scores
+stopifnot(nrow(oor) > 0, all(oor$VARIABLE == "FUA"), all(oor$ID %in% clinical$ID))
+kept_label <- paste0("Keep FUA = ", paste(oor$VALUE, collapse = ", "),
+                     " (ID ", paste(oor$ID, collapse = ", "), ")")
+
+data_kept <- clinical
+data_kept$FUA[match(oor$ID, data_kept$ID)] <- oor$VALUE
+data_kept$SYMPTOM_CHANGE <- data_kept$INTAKE - data_kept$FUA
+
+# Version B: fill the blanks with the values used in Excel (see
+# excel/EXCEL_METHODS.md). The out-of-range score stays missing: it was not blank
+excel_age_fill <- 47
+excel_fua_fill <- 8
+fua_blank <- is.na(clinical$FUA) & !clinical$ID %in% oor$ID
+
+data_filled <- clinical
+data_filled$FUA[fua_blank] <- excel_fua_fill
+data_filled$AGE[is.na(data_filled$AGE)] <- excel_age_fill
+data_filled$SYMPTOM_CHANGE <- data_filled$INTAKE - data_filled$FUA
+
+# Q1: fill missing ages --------------------------------------------------------
+q1_filled <- cor.test(data_filled$AGE, data_filled$INTAKE)
+
+# Q2: compare the groups by ranks (Wilcoxon rank-sum, also called Mann-Whitney) --
+q2_wilcox <- wilcox.test(torture_yes, torture_no, conf.int = TRUE, exact = FALSE)
+
+# Q3: a test without the normality assumption, then the two data versions ------
+# Wilcoxon signed-rank ranks the changes instead of averaging them. exact = FALSE
+# because base R can't compute an exact p-value when changes are tied. The test
+# also skips anyone whose score did not change (one person here)
+q3_wilcox <- wilcox.test(q3_data$INTAKE, q3_data$FUA, paired = TRUE,
+                         conf.int = TRUE, exact = FALSE)
+q3_dav <- cohens_dav(q3_data$INTAKE, q3_data$FUA)
+
+q3_kept_data <- data_kept %>% filter(GROUP == "New" & !is.na(FUA))
+q3_kept <- t.test(q3_kept_data$INTAKE, q3_kept_data$FUA, paired = TRUE)
+
+q3_filled_data <- data_filled %>% filter(GROUP == "New" & !is.na(FUA))
+q3_filled <- t.test(q3_filled_data$INTAKE, q3_filled_data$FUA, paired = TRUE)
+
+# Q4: adjust for starting score and torture history ----------------------------
+# Torture history is unbalanced between the groups, so part of the raw gap could
+# come from who was in each group. With change as the outcome and INTAKE as a
+# covariate, the group difference equals a standard ANCOVA on FUA with the sign
+# flipped, so it reads like the main test: Established - New
+q4_model_data <- q4_data %>% mutate(GROUP = relevel(GROUP, ref = "New"))
+q4_adj_intake <- lm(SYMPTOM_CHANGE ~ GROUP + INTAKE, data = q4_model_data)
+q4_adj_both <- lm(SYMPTOM_CHANGE ~ GROUP + INTAKE + TORTURE, data = q4_model_data)
+q4_intake_res <- robust_coef(q4_adj_intake, "GROUPEstablished")
+q4_both_res <- robust_coef(q4_adj_both, "GROUPEstablished")
+
+# Same Welch test as the main analysis, on another version of the data
+q4_welch <- function(data) {
+  t.test(data$SYMPTOM_CHANGE[data$GROUP == "Established"],
+         data$SYMPTOM_CHANGE[data$GROUP == "New"])
+}
+q4_d <- function(data) {
+  cohens_d_ind(data$SYMPTOM_CHANGE[data$GROUP == "Established"],
+               data$SYMPTOM_CHANGE[data$GROUP == "New"])
+}
+q4_kept <- q4_welch(data_kept)
+q4_filled <- q4_welch(data_filled)
+
+# Rank-based check of the main Q4 test. It does not assume normality, but it does
+# not adjust for INTAKE or TORTURE either. Its estimate is the median of all
+# Established-minus-New pairs, which is not the same as the gap between medians
+q4_wilcox <- wilcox.test(group1_change, group2_change, conf.int = TRUE, exact = FALSE)
+
+# Cross-check: after filling, these are the 94 people in the Excel analysis (script
+# 04 confirms that cell by cell), so this p-value should equal the one on slide 9
+if (round(q4_filled$p.value, 4) != 0.2516) {
+  warning("Q4 with blanks filled no longer matches the Excel slide (p = 0.2516)")
+}
+
+# Assumption checks (printed, not saved) ---------------------------------------
+cat("Assumption checks:\n")
+cat("Q3 changes, Shapiro-Wilk normality test: p =",
+    fmt_p(shapiro.test(q3_data$SYMPTOM_CHANGE)$p.value), "\n")
+q4_resid_p <- shapiro.test(resid(q4_adj_both))$p.value
+cat("Q4 adjusted model, Shapiro-Wilk on residuals: p =", fmt_p(q4_resid_p), "\n")
+q4_resid_var <- tapply(resid(q4_adj_both), q4_model_data$GROUP, var)
+cat("Q4 residual variance, Established / New:",
+    round(q4_resid_var["Established"], 1), "/", round(q4_resid_var["New"], 1),
+    "(unequal, so robust SEs are used)\n")
+# ANCOVA assumes the effect of INTAKE is the same in both groups
+q4_slopes <- anova(q4_adj_both, update(q4_adj_both, . ~ . + GROUP:INTAKE))
+cat("Q4 does the intake effect differ by group? p =", fmt_p(q4_slopes$`Pr(>F)`[2]), "\n\n")
+
+# Results table ----------------------------------------------------------------
+diff_of <- function(test) unname(test$estimate[1] - test$estimate[2])
+main <- "Main result"
+filled_fua <- paste0("Fill blank FUA with ", excel_fua_fill, " (Excel's value)")
+dz_text <- function(data) sprintf("d_z = %.2f", cohens_dz(data$INTAKE, data$FUA))
+change <- "Mean change (points)"
+gap <- "Established - New (points)"
+
+robustness <- bind_rows(
+  check_row("Q1", main, "Pearson correlation", nrow(q1_data), "r",
+            unname(q1_result$estimate), q1_result$conf.int, q1_result$p.value),
+  check_row("Q1", paste0("Fill missing ages with ", excel_age_fill, " (Excel's value)"),
+            "Pearson correlation", nrow(data_filled), "r",
+            unname(q1_filled$estimate), q1_filled$conf.int, q1_filled$p.value),
+
+  check_row("Q2", main, "Welch t-test", nrow(q2_data), "Torture yes - no (points)",
+            diff_of(q2_result), q2_result$conf.int, q2_result$p.value,
+            sprintf("d = %.2f", q2_effect)),
+  check_row("Q2", "No normality assumption", "Wilcoxon rank-sum", nrow(q2_data),
+            "Torture yes - no (typical shift, points)",
+            unname(q2_wilcox$estimate), q2_wilcox$conf.int, q2_wilcox$p.value),
+
+  check_row("Q3", main, "Paired t-test", nrow(q3_data), change,
+            unname(q3_result$estimate), q3_result$conf.int, q3_result$p.value,
+            sprintf("%s; d_av = %.2f", dz_text(q3_data), q3_dav)),
+  check_row("Q3", "No normality assumption", "Wilcoxon signed-rank", nrow(q3_data),
+            "Typical change (pseudomedian, points)",
+            unname(q3_wilcox$estimate), q3_wilcox$conf.int, q3_wilcox$p.value),
+  check_row("Q3", kept_label, "Paired t-test", nrow(q3_kept_data), change,
+            unname(q3_kept$estimate), q3_kept$conf.int, q3_kept$p.value,
+            dz_text(q3_kept_data)),
+  check_row("Q3", filled_fua, "Paired t-test", nrow(q3_filled_data), change,
+            unname(q3_filled$estimate), q3_filled$conf.int, q3_filled$p.value,
+            dz_text(q3_filled_data)),
+
+  check_row("Q4", main, "Welch t-test", nrow(q4_data), gap,
+            diff_of(q4_result), q4_result$conf.int, q4_result$p.value,
+            sprintf("d = %.2f", q4_effect)),
+  check_row("Q4", "Adjust for intake", "ANCOVA, HC3 robust SE", nobs(q4_adj_intake),
+            gap, q4_intake_res$estimate, q4_intake_res$conf.int, q4_intake_res$p.value),
+  check_row("Q4", "Adjust for intake and torture history", "ANCOVA, HC3 robust SE",
+            nobs(q4_adj_both), gap,
+            q4_both_res$estimate, q4_both_res$conf.int, q4_both_res$p.value),
+  check_row("Q4", "No normality assumption", "Wilcoxon rank-sum", nrow(q4_data),
+            "Established - New (typical shift, points)",
+            unname(q4_wilcox$estimate), q4_wilcox$conf.int, q4_wilcox$p.value),
+  check_row("Q4", kept_label, "Welch t-test", sum(!is.na(data_kept$SYMPTOM_CHANGE)), gap,
+            diff_of(q4_kept), q4_kept$conf.int, q4_kept$p.value,
+            sprintf("d = %.2f", q4_d(data_kept))),
+  check_row("Q4", filled_fua, "Welch t-test", sum(!is.na(data_filled$SYMPTOM_CHANGE)), gap,
+            diff_of(q4_filled), q4_filled$conf.int, q4_filled$p.value,
+            sprintf("d = %.2f", q4_d(data_filled)))
+) %>%
+  # Compare each check with the main result, the first row of each question.
+  # Main result significant: the check must be significant in the same direction.
+  # Main result not significant: the check must be not significant too. Direction
+  # is ignored there, because "no difference detected" makes no claim about it
+  group_by(Question) %>%
+  mutate(Same_Conclusion = case_when(
+    Check == main ~ NA_character_,
+    (P_Value < 0.05) != (first(P_Value) < 0.05) ~ "No",
+    P_Value < 0.05 & sign(Estimate) != sign(first(Estimate)) ~ "No",
+    TRUE ~ "Yes")) %>%
+  ungroup() %>%
+  as.data.frame()
+
+# Round the estimates only for showing and saving
+robustness_out <- robustness %>%
+  mutate(across(c(Estimate, CI_Lower, CI_Upper), ~ round(.x, 3)))
+print(robustness_out %>% mutate(P_Value = fmt_p(P_Value)) %>% select(-Test, -Measure),
+      right = FALSE, row.names = FALSE)
+cat("\nChecks that change a conclusion:", sum(robustness$Same_Conclusion == "No", na.rm = TRUE),
+    "of", sum(robustness$Check != main), "\n")
+
+write.csv(robustness_out, "output/tables/robustness_checks.csv", row.names = FALSE)
+cat("✓ Robustness checks saved to: output/tables/robustness_checks.csv\n\n")
 
 # Final message ----------------------------------------------------------------
 cat("========================================\n")
